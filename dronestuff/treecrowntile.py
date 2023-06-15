@@ -27,22 +27,22 @@ if __name__ == '__main__':
 #multiprocessing.set_start_method('fork')
 #multiprocessing.freeze_support()
 
-image_path = "/Users/aidanbrown/Desktop/DroneIMG/Small1.png"
+#image_path = "/Users/aidanbrown/Desktop/DroneIMG/Small1.png"
 
 
 #torch.set_num_threads = threadworkers
-dataset = image_path
+#dataset = image_path
 
 
-raster_path = get_data("OSBS_029.tif")
+#raster_path = get_data("OSBS_029.tif")
 # Window size of 300px with an overlap of 25% among windows for this small tile.
-predicted_raster = model.predict_tile(raster_path, return_plot = True, patch_size=300,patch_overlap=0.25)
+#predicted_raster = model.predict_tile(raster_path, return_plot = True, patch_size=300,patch_overlap=0.25)
 
 
-tile_path = '/Users/aidanbrown/Desktop/DroneIMG/phillipstile1.tiff'
+tile_path = '/Users/aidanbrown/Documents/dev/Treedetect/dronestuff/dronetest.JPG'
 
 
-predicted_raster = model.predict_tile(tile_path, return_plot=False)
+predicted_raster = model.predict_tile(tile_path, return_plot=True)
 plt.imshow(predicted_raster)
 plt.show()
 
