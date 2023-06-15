@@ -10,7 +10,7 @@ from torchvision.datasets import ImageFolder
 from PIL import Image
 import deepforest
 import numpy as np
-import rioxarray as rio
+#import rioxarray as rio
 #torch.set_num_threads(8)
 model = main.deepforest()
 model.use_release()
