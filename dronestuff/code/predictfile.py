@@ -14,7 +14,7 @@ if __name__ == '__main__':
     multiprocessing.freeze_support()
 
 
-csv_file = ("/Users/aidanbrown/Documents/dev/Treedetect/dronestuff/Hopeplease.csv")
+csv_file = ("dronestuff/Data/randomcsv.csv")
 boxes = model.predict_file(csv_file=csv_file, root_dir = '/Users/aidanbrown/Documents/dev/TreeDetect',savedir=".")
 
 #/Users/aidanbrown/Desktop/DroneIMG/

@@ -1,70 +1,37 @@
 from deepforest.utilities import shapefile_to_annotations
 import shapely
-<<<<<<< HEAD
 import geopandas as gpd
+import rasterio
 
 #shapely.speedups.disable()
 #/Users/aidanbrown/Desktop/newshp/Fixforreal
 #/Users/aidanbrown/Desktop/newshp/Fixforreal/FixFix.shp
 
-import rasterio
-
-# Path to the shapefile and image
-shapefile_path = 'annotations.shp'
-image_path = 'image.tif'
+#shapefile_path = 'dronestuff/Data/AnnotestA.shp'
 
 # Read the shapefile
-annotations = gpd.read_file(shapefile_path)
+#gdf = gpd.read_file(shapefile_path)
 
-# Open the image
-image = rasterio.open(image_path, mode='r+')
+# Clean the geometry by buffering and then applying the buffer operation in reverse
+#gdf["geometry"] = gdf.geometry.buffer(0).buffer(0)
 
-# Get the image's affine transformation
-transform = image.transform
-
-# Get the CRS of the shapefile
-shapefile_crs = annotations.crs
-
-# Reproject the shapefile to match the image's CRS
-annotations_reproj = annotations.to_crs(shapefile_crs)
-
-# Loop over the annotations and update the image's affine transformation
-for index, row in annotations_reproj.iterrows():
-    # Get the bounding box coordinates of the annotation
-    xmin, ymin, xmax, ymax = row['geometry'].bounds
-
-    # Update the affine transformation with the annotation's bounding box
-    transform *= rasterio.Affine.translation(xmin, ymin) * rasterio.Affine.scale((xmax - xmin) / image.width, (ymax - ymin) / image.height)
-
-# Update the image's affine transformation
-image.transform = transform
-
-# Close the image
-image.close()
-
-cc = shapefile_to_annotations(
-    shapefile="/Users/aidanbrown/Desktop/SHXPLEASE/GAHHHH.shp", 
-    rgb="/Users/aidanbrown/Desktop/DroneIMG/Annotation.JPG", 
-    convert_to_boxes=True,  
-    )
-
-# df = df.astype(pd.Int64Dtype())
-
-print(cc)
-=======
-import geopandas
-import pandas as pd
-
-shapely.speedups.disable()
-
-
+# Save the cleaned shapefile
+#cleaned_shapefile_path = 'cleaned_annotations.shp'
+#gdf.to_file(cleaned_shapefile_path)
 
 df = shapefile_to_annotations(
-    shapefile=("/Users/aidanbrown/Desktop/newshp"), 
-    rgb="/Users/aidanbrown/Desktop/Annotation.JPG", 
-    convert_to_boxes=True,  
-    )
-# df = df.astype(pd.Int64Dtype())
+    shapefile="dronestuff/Data/Hopeshp.shp", 
+    rgb="dronestuff/Data/smallanno4.png", convert_to_boxes=True, buffer_size=500
+)
+
+df.to_csv("full_annotations.csv",index=False)
+annotations = preprocess.split_raster(
+    path_to_raster=image_path,
+    annotations_file="full_annotations.csv",
+    patch_size=450,
+    patch_overlap=0,
+    base_dir=".",
+    allow_empty=False
+)
 
 print(df)
->>>>>>> main
