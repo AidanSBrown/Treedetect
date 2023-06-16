@@ -11,10 +11,10 @@ import deepforest
 from PIL import Image
 import numpy
 
-image = model.predict_image(path="/Users/aidanbrown/Documents/dev/dronestuff/dronestuff/dronesmall.jpg",return_plot=True) #,return_plot=True
+image = model.predict_image(path="image-relative-path",return_plot=True) #,return_plot=True
 plt.imshow(image[:,:,::-1])
 
-image_path = ("/Users/aidanbrown/Documents/dev/dronestuff/dronestuff/dronesmall.jpg")
+image_path = ("image-relative-path")
 boxes = model.predict_image(path = image_path)
 print (boxes)
 

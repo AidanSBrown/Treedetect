@@ -9,13 +9,13 @@ model.use_release()
 
 multiprocessing.set_start_method('fork')
 
-if __name__ == '__main__':
-    from multiprocessing import freeze_support
+#if __name__ == '__main__':
+    #from multiprocessing import freeze_support
     #multiprocessing.set_start_method('fork')
-    multiprocessing.freeze_support()
+    #freeze_support()
 
 
-tile_path = '/Users/aidanbrown/Documents/dev/Treedetect/dronestuff/dronetest.JPG'
+tile_path = 'dronestuff/Data/dronetest.JPG'
 
 
 predicted_raster = model.predict_tile(tile_path, return_plot=True, patch_size = 500, patch_overlap = 0.25, color = (255, 100, 50), thickness = int(3))

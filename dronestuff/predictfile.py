@@ -6,8 +6,6 @@ from torch import multiprocessing
 model = main.deepforest()
 model.use_release()
 
-
-
 #multiprocessing.set_start_method('fork')
 
 if __name__ == '__main__':
