@@ -6,23 +6,67 @@ m = main.deepforest()
 m.use_release(check_release=False)
 
 
+#from osgeo import gdal, osr
+
+#def update_gcp(df, fname):
+   # """Update the file with GCPs stored in dataframe"""
+
+    # Open file in update mode
+  #  ds = gdal.Open(fname, gdal.GA_Update)
+    # Set spatial reference for the file (if not there)
+  #  sr = osr.SpatialReference()
+ #   sr.ImportFromEPSG(XXXX) #XXX is the projection of your points
+
+    # Now, let's say you have your ground control points in a pandas
+    # dataframe. Basically:
+    # 1. Map coordinates easting
+    # 2. Map coordinates northing
+    # 3. Map elevation
+    # 4. Column
+    # 5. Row
+
+ #   gcps = [gdal.GCP(df.x_map, df.y_map, df.z, df.i_pix, df.j_pix),
+      #      for j, row in df.iterrows()]
+
+    # The following bit updates the dataset with the GCPs and projection
+    # information
+  #  ds.SetGCPs(gcps, sr.ExportToWkt())
+
+    # Remember to close the file
+   # ds = None
+
+
+
+
+
+
+
 
 # Load the image as a GeoDataFrame
-gdf = gpd.read_file('dronestuff/Data/Annotation.JPG')
-
-# Assign the CRS
-gdf.crs = 'EPSG:4326'  # Example: Assigning WGS84 CRS
+#gdf = gpd.read_file('dronestuff/Data/georeftest/Geotest.JPG')
 
 
-
-img = "dronestuff/Data/Annotation.JPG"
+img = "dronestuff/Data/georeftest/Geotest2.tif"
+root_dir = '/Users/aidanbrown/Documents/dev/TreeDetect/dronestuff/Data/georeftest'
 r = rasterio.open(img)
+#crs = 32618
 transform = r.transform 
-crs = r.crs
-print(crs)
 
-img = "dronestuff/Data/Annotation.JPG"
-tile_path = "dronestuff/Data/Annotation.JPG"
+
+df = m.predict_image(path=img)
+gdf = utilities.boxes_to_shapefile(df, root_dir, projected=True, flip_y_axis=False)
+
+#print (gdf.total_bounds)
+print (gdf.crs)
+
+
+
+
+crs = 32618   #(Seems to be band on eastern shore delmarva)
+#426270.63,4146522.23
+
+#img = ""
+#tile_path = "dronestuff/Data/Annotation.JPG"
 
 #df = m.predict_tile(tile_path, return_plot=True, 
                                       #patch_size = 500, patch_overlap = 0.25, 

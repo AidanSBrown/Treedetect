@@ -705,6 +705,20 @@ ssh = ["paramiko"]
 tqdm = ["tqdm"]
 
 [[package]]
+name = "gdal"
+version = "3.7.0"
+description = "GDAL: Geospatial Data Abstraction Library"
+category = "main"
+optional = false
+python-versions = ">=3.6.0"
+files = [
+    {file = "GDAL-3.7.0.tar.gz", hash = "sha256:116a924dd340f517ab4ccaea9fb6b333ce132e10f2b3120b0d539593719fd79a"},
+]
+
+[package.extras]
+numpy = ["numpy (>1.0.0)"]
+
+[[package]]
 name = "geopandas"
 version = "0.12.2"
 description = "Geographic pandas extensions"
@@ -2522,4 +2536,4 @@ multidict = ">=4.0"
 [metadata]
 lock-version = "2.0"
 python-versions = "^3.11"
-content-hash = "3b6943ec1011adb013b60c3449c692b64fe1163a2fe6c18483fc629b196855b6"
+content-hash = "de4cdd9061f629cc3aa3bf5611addda0f1db8cd65fa5a22e3f4af6854763638b"
