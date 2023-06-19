@@ -14,11 +14,11 @@ multiprocessing.set_start_method('fork')
     #freeze_support()
 
 
-tile_path = 'dronestuff/Data/dronetest.JPG'
+tile_path = 'dronestuff/Data/Annotation.JPG'
 
 
-predicted_raster = model.predict_tile(tile_path, return_plot=True, 
-                                      patch_size = 500, patch_overlap = 0.25, 
+predicted_raster = model.predict_tile(tile_path, return_plot=False, 
+                                      patch_size = 600, patch_overlap = 0.25, 
                                       color = (255, 100, 50), thickness = int(3)
                                      )
 plt.imshow(predicted_raster)
