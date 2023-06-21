@@ -1470,6 +1470,17 @@ numpy = [
 ]
 
 [[package]]
+name = "osgeo"
+version = "0.0.1"
+description = "A dummy placeholder for the `gdal` package"
+category = "main"
+optional = false
+python-versions = "*"
+files = [
+    {file = "osgeo-0.0.1.tar.gz", hash = "sha256:ece1d8fc360ef21cbee39744413d87eb779723a84b28757b0a4ced98dbd398b5"},
+]
+
+[[package]]
 name = "packaging"
 version = "23.1"
 description = "Core utilities for Python packages"
@@ -2813,4 +2824,4 @@ multidict = ">=4.0"
 [metadata]
 lock-version = "2.0"
 python-versions = "^3.11"
-content-hash = "971103bb8bc8352c592798294c7455282cbfe6dd9d1ec88c6863ecaf872ac76e"
+content-hash = "2176b3356f8771d407596570cb6e2f11286f6432929bb9a6401c1aa0a6af0240"
