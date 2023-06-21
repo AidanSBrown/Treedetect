@@ -1,8 +1,10 @@
 from deepforest import main, utilities, get_data
 import rasterio
-import geopandas as gpd
+import pandas as pd
 from PIL import Image
-
+import numpy as np
+from matplotlib import pyplot
+#from IPython.display import display
 
 m = main.deepforest()
 m.use_release(check_release=False)
@@ -11,16 +13,19 @@ m.use_release(check_release=False)
 #img = "dronestuff/Data/georeftest/Geotest2.tif"
 #root_dir = '/Users/aidanbrown/Documents/dev/TreeDetect/dronestuff/Data/georeftest'
 
-
+image = "Geotest2.tif"
 img = "dronestuff/Data/georeftest/Geotest2.tif"
-root_dir = '/Users/aidanbrown/Documents/dev/TreeDetect/dronestuff/Data/georeftest'
+root_dir1 = '/Users/aidanbrown/Documents/dev/TreeDetect/dronestuff/Data/georeftest'
+root_dir2 = '/Users/aidanbrown/Documents/dev/TreeDetect/dronestuff/Data'
+root_dir3 = '/Users/aidanbrown/Documents/dev/TreeDetect/dronestuff/Data/georeftest'
+
 r = rasterio.open(img)
 #crs = 32618
 transform = r.transform 
 
 
 df = m.predict_image(path=img)
-gdf = utilities.boxes_to_shapefile(df, root_dir, projected=True, flip_y_axis=False)
+gdf = utilities.boxes_to_shapefile(df, root_dir1, projected=True, flip_y_axis=False)
 
 print (gdf.total_bounds)
 print (gdf.crs)
@@ -33,24 +38,25 @@ def convert_geotiff_to_jpeg(input_file, output_file):
     # Convert to JPEG
     geotiff_image.convert("RGB").save(output_file, "JPEG")
 
+##when working with new images, the output image will not be saved to the data section,
+#but rather treedetect as a whole, best to figure that out for future
 
 input_file = "dronestuff/Data/georeftest/Geotest2.tif"
-output_file = "output.jpg"
-convert_geotiff_to_jpeg(input_file, output_file)
+output_file = "dronestuff/Data/output.jpg"
+#convert_geotiff_to_jpeg(input_file, output_file)
 
 
-##need to make the image into a readable format for the predict_tile 
-#png = Image.open(img).convert('RGBA')
-#background = Image.new('RGBA', png.size, (255,255,255))
-
-#alpha_composite = Image.alpha_composite(background, png)
-#alpha_composite.save('newgeotest.jpg', 'JPEG', quality=80)
-
-Bdf = m.predict_tile(output_file, return_plot=True, 
-                                      patch_size = 600, patch_overlap = 0.25, 
+df = m.predict_tile(output_file, return_plot=False, 
+                                      patch_size = 2000, patch_overlap = 0.25, 
                                       color = (255, 100, 50), thickness = int(3)
                                      )
-Bgdf = utilities.boxes_to_shapefile(Bdf, root_dir, projected=True, flip_y_axis=False)
 
-##have gotten both the geolocate and the image now, but they are seperate, need to combine them
-#also fails at line 53
+
+#df = np.reshape(df, (5000, 1624*3))  # Assuming the last dimension represents RGB channels (3 channels)
+#df = pd.DataFrame(df, columns=['dronestuff/Data/output.jpg', 5000, 4872])  # Replace '...' with other column names if available
+
+gdf = utilities.boxes_to_shapefile(gdf, root_dir3, projected=True, flip_y_axis=False)
+
+print(gdf)
+
+gdf.to_csv('geo.csv')
