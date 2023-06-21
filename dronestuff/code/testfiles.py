@@ -30,3 +30,5 @@ df = m.predict_tile(output_file, return_plot=True,
                                       color = (255, 100, 50), thickness = int(3)
                                      )
 
+pyplot.imshow(df)
+pyplot.show()

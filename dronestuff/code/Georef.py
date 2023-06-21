@@ -4,7 +4,7 @@ import pandas as pd
 from PIL import Image
 import numpy as np
 from matplotlib import pyplot
-#from IPython.display import display
+
 
 m = main.deepforest()
 m.use_release(check_release=False)
@@ -25,19 +25,6 @@ r = rasterio.open(img)
 transform = r.transform 
 
 
-df = m.predict_tile(output_file, return_plot=False, 
-                                      patch_size = 600, patch_overlap = 0.25, 
-                                      color = (255, 100, 50), thickness = int(3)
-                                     )
-
-
-
-gdf = utilities.boxes_to_shapefile(df, root_dir2, projected=True, flip_y_axis=False)
-
-print (gdf.total_bounds)
-print (gdf.crs)
-
-
 def convert_geotiff_to_jpeg(input_file, output_file):
     # Open the GeoTIFF file
     geotiff_image = Image.open(input_file).convert("RGB")
@@ -53,14 +40,21 @@ output_file = "dronestuff/Data/output.jpg"
 #convert_geotiff_to_jpeg(input_file, output_file)
 
 
-#df = np.reshape(df, (5000, 1624*3))  # Assuming the last dimension represents RGB channels (3 channels)
-#df = pd.DataFrame(df, columns=['dronestuff/Data/output.jpg', 5000, 4872])  # Replace '...' with other column names if available
+df = m.predict_tile(output_file, return_plot=False, 
+                                      patch_size = 600, patch_overlap = 0.25, 
+                                      color = (255, 100, 50), thickness = int(3)
+                                     )
+
+
+
+gdf = utilities.boxes_to_shapefile(df, root_dir2, projected=True, flip_y_axis=False)
+
+print (gdf.total_bounds)
+print (gdf.crs)
+
 
 gdf = utilities.boxes_to_shapefile(gdf, root_dir2, projected=True, flip_y_axis=False)
 
 print(gdf)
 
 gdf.to_csv('geo.csv')
-
-
-##  tile prediction -> image -> gdf function and everything

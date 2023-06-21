@@ -4,7 +4,7 @@ import pandas as pd
 from PIL import Image
 import numpy as np
 from matplotlib import pyplot
-#from IPython.display import display
+
 
 m = main.deepforest()
 m.use_release(check_release=False)
