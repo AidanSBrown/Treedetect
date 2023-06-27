@@ -1,6 +1,6 @@
 from deepforest import main, utilities, get_data
 import rasterio
-import pandas as pd
+import geopandas as gpd
 from PIL import Image
 import numpy as np
 from matplotlib import pyplot

@@ -133,8 +133,8 @@ def extract_coordinates_from_csv(csv_file):
         reader = csv.reader(file)
         next(reader)
         for row in reader:
-            x = float((float(row[3])+float(row[1]))/2)  # Extract average x coordinate from fourth and second colums
-            y = float((float(row[4])+float(row[2]))/2)  # Extract average y coordinate fifth and third colums
+            x = float(row[1])  # Extract x coordinate from the second column **NOTE THAT THIS IS TAKING LOWER BOUNDS
+            y = float(row[3])  # Extract y coordinate from the fourth column
             coordinates.append((x, y))
     return (coordinates)
 

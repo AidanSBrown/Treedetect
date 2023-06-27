@@ -1,5 +1,9 @@
 import csv
 import pyproj
+from PIL import Image
+import pandas as pd
+import geopandas as gpd
+import rasterio
 
 pixel_coords = (500,1000)
 bounds = (426241.07394, 4146563.16877, 426337.96704, 4146860.77327)
@@ -7,25 +11,66 @@ image_size = (1624, 5000)
 source_crs = "EPSG:32618"
 target_crs = "EPSG:4326"
 csv_file = ('geo.csv')
+image = 'dronestuff/Data/georeftest/Geotest2.tif'
+
+#import pyproj
+#import csv
+
+def get_bounds(image):
+    """
+    Extracts the total bounds from an image for use in other functions
+
+    Args:
+        Image(Str): path to geotif image
+    
+    Returns:
+        Tuple: geographic bounds, relative to crs (xmin, ymin, xmax, ymax)
+    """
+    with rasterio.open(image) as df:
+        geobounds = df.bounds
+
+    return tuple(geobounds)
 
 
-import pyproj
-import csv
+def get_size(image):
+    """
+    Extracts the pixel size of an image for use in other functions
 
-def convert_pixel_to_geographic(pixel_coords, bounds, image_size, source_crs, target_crs):
+    Args:
+        Image(Str): path to geotif image
+    
+    Returns:
+        Tuple: image size in x,y format
+    """
+    imagenew = Image.open(image)
+    size = imagenew.size
+    return size
+
+bounds = get_bounds(image)
+size = get_size(image)
+
+##this is an ok way of extracting bounds from an image, but requires a little manual
+#copying, to get it to be more streamlines, image would need to be added to two functions
+
+
+def convert_pixel_to_geographic(pixel_coords, image, source_crs, target_crs):
     """
     Convert pixel coordinates of an image to geographic latitude and longitude in decimal degrees
 
     Args:
         pixel_coords (tuple): Pixel coordinates (x, y).
-        bounds (tuple): Geographic bounds in the form (easting_min, northing_min, easting_max, northing_max).
-        image_size (tuple): Image dimensions in the form (image_width, image_height).
+        Image: Path to image for extracting size and bounds 
         source_crs (str or pyproj.CRS): Source coordinate reference system.
         target_crs (str or pyproj.CRS): Target coordinate reference system.
 
     Returns:
         tuple: (longitude, latitude) geographic coordinates.
     """
+    # Get the info of the image
+    bounds = get_bounds(image)
+    image_size = get_size(image)
+
+
     # Create the coordinate transformation
     transformer = pyproj.Transformer.from_crs(source_crs, target_crs, always_xy=True)
 
@@ -68,14 +113,13 @@ def extract_coordinates_from_csv(csv_file):
     return coordinates
 
 
-def geo_convert(csv_file, bounds, image_size, source_crs, target_crs):
+def geo_convert(csv_file, image, source_crs, target_crs):
     """
     Function that combines the functions of two others to streamline taking pixel coordinates from a csv file, converting them to geographic latitude and longitude, and reannotating the csv file with the data
 
     Args:
         csv_file: A csv file from which to take pixel coordinates and to reannotate to (Note: Must be in label, x_min, y_min, x_max, y_max order)
-        bounds: The geographic bounds of the image that the csv file is taken from (Noteforself: Way to streamline this part?)
-        image_size: Image size in pixels, x,y order
+        Image: Path to image for extracting size and bounds 
         source_crs: Crs for the image (ex "EPSG:32618")
         tagret crs: Expected CRS output, note "EPSG:4326" is standard lat/long
 
@@ -88,7 +132,7 @@ def geo_convert(csv_file, bounds, image_size, source_crs, target_crs):
     # Convert pixel coordinates to geographic coordinates
     geographic_coords = []
     for i, pixel_coord in enumerate(pixel_coords):
-        coord = convert_pixel_to_geographic(pixel_coord, bounds, image_size, source_crs, target_crs)
+        coord = convert_pixel_to_geographic(pixel_coord, image, source_crs, target_crs)
         geographic_coords.append(coord)
 
         # Annotate geographic coordinates to the CSV file
@@ -103,5 +147,5 @@ def geo_convert(csv_file, bounds, image_size, source_crs, target_crs):
     return geographic_coords
 
 
-geographic_coords = geo_convert(csv_file, bounds, image_size, source_crs, target_crs)
+geographic_coords = geo_convert(csv_file, image, source_crs, target_crs)
 
