@@ -14,7 +14,7 @@ multiprocessing.set_start_method('fork')
     #freeze_support()
 
 
-tile_path = 'dronestuff/Data/Annotation.JPG'
+tile_path = ''
 
 
 predicted_raster = model.predict_tile(tile_path, return_plot=False, 

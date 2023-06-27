@@ -1,37 +1,44 @@
+from deepforest import main, preprocess
+from deepforest.visualize import plot_predictions
 from deepforest.utilities import shapefile_to_annotations
-import shapely
+import csv
+import rasterio as rio
 import geopandas as gpd
-import rasterio
+from glob import glob
+import os
+import matplotlib.pyplot as plt
+import numpy as np
+from shapely import geometry
 
-#shapely.speedups.disable()
-#/Users/aidanbrown/Desktop/newshp/Fixforreal
-#/Users/aidanbrown/Desktop/newshp/Fixforreal/FixFix.shp
-
-#shapefile_path = 'dronestuff/Data/AnnotestA.shp'
-
-# Read the shapefile
-#gdf = gpd.read_file(shapefile_path)
-
-# Clean the geometry by buffering and then applying the buffer operation in reverse
-#gdf["geometry"] = gdf.geometry.buffer(0).buffer(0)
-
-# Save the cleaned shapefile
-#cleaned_shapefile_path = 'cleaned_annotations.shp'
-#gdf.to_file(cleaned_shapefile_path)
 
 df = shapefile_to_annotations(
-    shapefile="dronestuff/Data/Hopeshp.shp", 
-    rgb="dronestuff/Data/smallanno4.png", convert_to_boxes=True, buffer_size=500
+    shapefile="/Users/aidanbrown/Desktop/Annolog/SHP/Dense1.shp", 
+    rgb="/Users/aidanbrown/Desktop/Annolog/img/Denseanno1.png", convert_to_boxes=True, savedir="."
 )
 
-df.to_csv("full_annotations.csv",index=False)
-annotations = preprocess.split_raster(
-    path_to_raster=image_path,
-    annotations_file="full_annotations.csv",
-    patch_size=450,
-    patch_overlap=0,
-    base_dir=".",
-    allow_empty=False
-)
-
+# # print(df)
+# df.to_csv("highanno.csv",index=False)
+# annotations = preprocess.split_raster(
+#     path_to_raster='/Users/aidanbrown/Desktop/Secondtry.png',
+#     annotations_file="highanno.csv",
+#     patch_size=440,
+#     patch_overlap=0,
+#     base_dir='dronestuff/Data/zz',
+#     allow_empty=False
+# )
 print(df)
+num_annotations = len(df)
+print("Number of annotations:", num_annotations)
+# # Calculate the window ymin value
+# window_ymin = 0  # Replace with your actual window ymin value
+
+# # Update the selected slice of the DataFrame using .loc accessor
+# df.loc[:, 'ymin'] = df.ymin - window_ymin
+
+# # Specify the file path and name for the CSV file
+# csv_file_path = "dronestuff/Data/highannodata.csv"
+
+
+df.to_csv('/Users/aidanbrown/Desktop/Annolog/csv/dense1.csv', index=False)
+
+
