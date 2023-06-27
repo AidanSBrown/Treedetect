@@ -73,25 +73,23 @@ pixel_coords_list = [(100, 200), (300, 400), (500, 600)]
 
 
 
-def coords_list(list, csv_path, return_path = True):
+def coords_list(pixel_coords_list, csv_path, return_path = True):
      """
         Convert pixel coordinates to geographic coordinates within the given bounds and add the coordinates to the CSV file.
 
      Args:
-        list: list of pixel coordinate points in x,y order (ex. [(100, 200), (300, 400), (500, 600)])
+        pixel_coords_list: list of pixel coordinate points in x,y order (ex. [(100, 200), (300, 400), (500, 600)])
         csv_path: path to CSV file to write coordinates to, if none the coordinates are not written
-        return_path: If true, will return  coordinates as list in terminal
-        
-
+        return_path: If true, will return  coordinates as list in terminal, else will annotate at bottom of the csv file
         
 
      Returns:
-        every point given in both pixel coordiantes and ESPG 4326 lat and long coords 
+        Every point given in both pixel coordiantes and ESPG 4326 lat and long coords 
         """
 
      # Call the function for each pixel coordinate
      geographic_coords_list = []
-     for pixel_coords in list:
+     for pixel_coords in pixel_coords_list:
         geographic_coords = convert_pixel_to_geographic(pixel_coords, bounds, image_size, source_crs, target_crs)
         geographic_coords_list.extend(geographic_coords)
    
@@ -100,8 +98,8 @@ def coords_list(list, csv_path, return_path = True):
         # Open the CSV file in write mode and add the geographic coordinates
         with open(csv_file, 'a', newline='') as file:
             writer = csv.writer(file)
-            for i, geographic_coords in enumerate(geographic_coords_list):
-                writer.writerow(geographic_coords)
+            for pixel_coords, geographic_coords in zip(pixel_coords_list, geographic_coords_list):
+                writer.writerow(list(pixel_coords) + list(geographic_coords))
      else:
          print("no csv file given")
    
@@ -135,8 +133,8 @@ def extract_coordinates_from_csv(csv_file):
         reader = csv.reader(file)
         next(reader)
         for row in reader:
-            x = float(row[1])  # Extract x coordinate from the second column **NOTE THAT THIS IS TAKING LOWER BOUNDS
-            y = float(row[3])  # Extract y coordinate from the fourth column
+            x = float((float(row[3])+float(row[1]))/2)  # Extract average x coordinate from fourth and second colums
+            y = float((float(row[4])+float(row[2]))/2)  # Extract average y coordinate fifth and third colums
             coordinates.append((x, y))
     return (coordinates)
 
