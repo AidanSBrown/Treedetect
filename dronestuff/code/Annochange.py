@@ -12,8 +12,8 @@ from shapely import geometry
 
 
 df = shapefile_to_annotations(
-    shapefile="/Users/aidanbrown/Desktop/Annolog/SHP/Dense1.shp", 
-    rgb="/Users/aidanbrown/Desktop/Annolog/img/Denseanno1.png", convert_to_boxes=True, savedir="."
+    shapefile="/Users/aidanbrown/Desktop/Annolog/SHP/mixanno2.shp", 
+    rgb="/Users/aidanbrown/Desktop/Annolog/img/mixanno1b.png", convert_to_boxes=True, savedir="."
 )
 
 # # print(df)
@@ -39,6 +39,6 @@ print("Number of annotations:", num_annotations)
 # csv_file_path = "dronestuff/Data/highannodata.csv"
 
 
-df.to_csv('/Users/aidanbrown/Desktop/Annolog/csv/dense1.csv', index=False)
+df.to_csv('/Users/aidanbrown/Desktop/Annolog/csv/mix1b.csv', index=False)
 
 

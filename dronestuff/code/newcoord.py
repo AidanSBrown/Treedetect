@@ -6,8 +6,8 @@ import geopandas as gpd
 import rasterio
 
 pixel_coords = (500,1000)
-bounds = (426241.07394, 4146563.16877, 426337.96704, 4146860.77327)
-image_size = (1624, 5000)
+#bounds = (426241.07394, 4146563.16877, 426337.96704, 4146860.77327)
+#image_size = (1624, 5000)
 source_crs = "EPSG:32618"
 target_crs = "EPSG:4326"
 csv_file = ('geo.csv')
