@@ -17,13 +17,13 @@ model.config["save-snapshot"] = False
 model.config["train"]["csv_file"] = annotations_file
 model.config["train"]["root_dir"] = os.path.dirname(annotations_file)
 
-# model.create_trainer()
+model.create_trainer()
 
-# start_time = time.time()
+start_time = time.time()
 
-# model.trainer.fit(model)
+model.trainer.fit(model)
 
-# print(f"--- Training on CPU: {(time.time() - start_time):.2f} seconds ---")
+print(f"--- Training on CPU: {(time.time() - start_time):.2f} seconds ---")
 
 # model.save_model("dronestuff/testsavemodel.pth")
 
