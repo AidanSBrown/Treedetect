@@ -1,0 +1,704 @@
+box_precision: !!python/object/apply:numpy.core.multiarray.scalar
+- &id001 !!python/object/apply:numpy.dtype
+  args:
+  - f8
+  - false
+  - true
+  state: !!python/tuple
+  - 3
+  - <
+  - null
+  - null
+  - null
+  - -1
+  - -1
+  - 0
+- !!binary |
+  MzMzMzMz4z8=
+box_recall: !!python/object/apply:numpy.core.multiarray.scalar
+- *id001
+- !!binary |
+  AAAAAAAA6D8=
+class_recall: !!python/object:pandas.core.frame.DataFrame
+  _flags:
+    allows_duplicate_labels: true
+  _metadata: &id003 []
+  _mgr: !!python/object/apply:pandas.core.internals.managers.BlockManager
+  - !!python/tuple
+    - !!python/object/apply:pandas._libs.internals._unpickle_block
+      - !!python/object/apply:numpy.core.multiarray._reconstruct
+        args:
+        - &id002 !!python/name:numpy.ndarray ''
+        - !!python/tuple
+          - 0
+        - !!binary |
+          Yg==
+        state: !!python/tuple
+        - 1
+        - !!python/tuple
+          - 2
+          - 1
+        - *id001
+        - false
+        - !!binary |
+          AAAAAAAA8D8AAAAAAADwPw==
+      - !!python/object/apply:builtins.slice
+        - 1
+        - 3
+        - 1
+      - 2
+    - !!python/object/apply:pandas._libs.internals._unpickle_block
+      - !!python/object/apply:numpy.core.multiarray._reconstruct
+        args:
+        - *id002
+        - !!python/tuple
+          - 0
+        - !!binary |
+          Yg==
+        state: !!python/tuple
+        - 1
+        - !!python/tuple
+          - 2
+          - 1
+        - &id008 !!python/object/apply:numpy.dtype
+          args:
+          - i8
+          - false
+          - true
+          state: !!python/tuple
+          - 3
+          - <
+          - null
+          - null
+          - null
+          - -1
+          - -1
+          - 0
+        - false
+        - !!binary |
+          AAAAAAAAAAAgAAAAAAAAAA==
+      - !!python/object/apply:builtins.slice
+        - 0
+        - 6
+        - 3
+      - 2
+  - - !!python/object/apply:pandas.core.indexes.base._new_Index
+      - &id006 !!python/name:pandas.core.indexes.base.Index ''
+      - data: !!python/object/apply:numpy.core.multiarray._reconstruct
+          args:
+          - *id002
+          - !!python/tuple
+            - 0
+          - !!binary |
+            Yg==
+          state: !!python/tuple
+          - 1
+          - !!python/tuple
+            - 4
+          - &id004 !!python/object/apply:numpy.dtype
+            args:
+            - O8
+            - false
+            - true
+            state: !!python/tuple
+            - 3
+            - '|'
+            - null
+            - null
+            - null
+            - -1
+            - -1
+            - 63
+          - false
+          - - label
+            - recall
+            - precision
+            - size
+        name: null
+    - !!python/object/apply:pandas.core.indexes.base._new_Index
+      - &id007 !!python/name:pandas.core.indexes.range.RangeIndex ''
+      - name: null
+        start: 0
+        step: 1
+        stop: 1
+  _typ: dataframe
+  attrs: {}
+predictions: !!python/object:pandas.core.frame.DataFrame
+  _flags:
+    allows_duplicate_labels: true
+  _metadata: *id003
+  _mgr: !!python/object/apply:pandas.core.internals.managers.BlockManager
+  - !!python/tuple
+    - !!python/object/apply:pandas._libs.internals._unpickle_block
+      - !!python/object/apply:numpy.core.multiarray._reconstruct
+        args:
+        - *id002
+        - !!python/tuple
+          - 0
+        - !!binary |
+          Yg==
+        state: !!python/tuple
+        - 1
+        - !!python/tuple
+          - 4
+          - 40
+        - &id005 !!python/object/apply:numpy.dtype
+          args:
+          - f4
+          - false
+          - true
+          state: !!python/tuple
+          - 3
+          - <
+          - null
+          - null
+          - null
+          - -1
+          - -1
+          - 0
+        - false
+        - !!binary |
+          eK6nQ6zDe0NfLM5BwnkEQ29KC0Q2th5ENeOIQ4ieJkGupp9CCAfjQwAAAABgReJDAAAAACm7PERe
+          62tDx5GWQ6N4LkTXQRZEq0rfQ7wpP0N2SUxEIJmoQux6bEMAAAAAg/cmQzmzVENva15E1IH/Q3wz
+          Uj4P52BEvjNQRP6wy0O5TRVEhzRMPlB6DD+n7zFCGYxlREsg5EO8WK1DmOtnRFZArEOApAlDhHqV
+          Q1P3TUQgCYJDUJ3oQGLpMUQ/2CtEsMX6QwAAAAA50U5Eud4kRPHgE0B7gUpDgX6oQ9zSZkRRhdpD
+          IJgYRCiZ0UKUN7s/IiUkRAAAAADC5gtEM1kGRHBKKUSrMHREoF5VQOHNWUTV9C1Dqr7FQzBOw0No
+          bmZEgFLjQ6+cJERJrm5EGWB0RB11IkS1B4NDEFCPQghXAUQqdhZEo63oQy7pWEPo4YtDvZYzROxu
+          VkSBmNxDNLQfQy6LfUMnmhhEiJWlQiE7GkQFOI9C4OFwRMmstkOeLNBDBXViRO5tREQn4BVEZfi4
+          QxDRYkShylBDPsTBQ7tgtEJix4FDgeWQQ72weUQsBxtE+xPSQsZ9dEReMGJEG9XsQxEEJkQECadB
+          m/yYQWDD60LO83dEfMwCRP/lykMVWHlE/78bRDtvoEOYIfRD51F1RJ9G1EPMnlJD9ZZfRDBmUET8
+          sylEd67iQpDRb0SoZV5ELzGxQt/1yEP9G/VDAIB5RHXWGkS5pU5EGe+CQzECFkMAXDtE5KSOQsaT
+          MkRfmSpEzgtDRACAeURfmOBCNUVzREPgokN1v+xDbBDnQyNld0RhYQNE7fU3RE8ceUQAgHlEWx02
+          RDnDpkNN2AJDzz8URA==
+      - !!python/object/apply:builtins.slice
+        - 0
+        - 4
+        - 1
+      - 2
+    - !!python/object/apply:pandas._libs.internals._unpickle_block
+      - !!python/object/apply:numpy.core.multiarray._reconstruct
+        args:
+        - *id002
+        - !!python/tuple
+          - 0
+        - !!binary |
+          Yg==
+        state: !!python/tuple
+        - 1
+        - !!python/tuple
+          - 1
+          - 40
+        - *id004
+        - false
+        - - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+      - !!python/object/apply:builtins.slice
+        - 4
+        - 5
+        - 1
+      - 2
+    - !!python/object/apply:pandas._libs.internals._unpickle_block
+      - !!python/object/apply:numpy.core.multiarray._reconstruct
+        args:
+        - *id002
+        - !!python/tuple
+          - 0
+        - !!binary |
+          Yg==
+        state: !!python/tuple
+        - 1
+        - !!python/tuple
+          - 1
+          - 40
+        - *id005
+        - false
+        - !!binary |
+          CBQxPxd0GD8gRBI/M7sRP3bmED/BbA4/ok/vPtUy2j4wHNk+pL/WPhCU1j5+qLo+Ip2zPr4Yrz7G
+          ga4+EZ6mPvuMnz7HOJE++5OLPo3cgj5oVX8+bUZ9PgCYdz7xYWg+Ac1nPrs7Tj6CnEs+NTpIPgt2
+          OT4XsRk+r4YUPu/kDT7JygM+6v0CPmy9/j0dnP49VzztPXNN4z3J6s49jXLNPQ==
+      - !!python/object/apply:builtins.slice
+        - 5
+        - 6
+        - 1
+      - 2
+    - !!python/object/apply:pandas._libs.internals._unpickle_block
+      - !!python/object/apply:numpy.core.multiarray._reconstruct
+        args:
+        - *id002
+        - !!python/tuple
+          - 0
+        - !!binary |
+          Yg==
+        state: !!python/tuple
+        - 1
+        - !!python/tuple
+          - 1
+          - 40
+        - *id004
+        - false
+        - - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+      - !!python/object/apply:builtins.slice
+        - 6
+        - 7
+        - 1
+      - 2
+  - - !!python/object/apply:pandas.core.indexes.base._new_Index
+      - *id006
+      - data: !!python/object/apply:numpy.core.multiarray._reconstruct
+          args:
+          - *id002
+          - !!python/tuple
+            - 0
+          - !!binary |
+            Yg==
+          state: !!python/tuple
+          - 1
+          - !!python/tuple
+            - 7
+          - *id004
+          - false
+          - - xmin
+            - ymin
+            - xmax
+            - ymax
+            - label
+            - score
+            - image_path
+        name: null
+    - !!python/object/apply:pandas.core.indexes.base._new_Index
+      - *id007
+      - name: null
+        start: 0
+        step: 1
+        stop: 40
+  _typ: dataframe
+  attrs: {}
+results: !!python/object:pandas.core.frame.DataFrame
+  _flags:
+    allows_duplicate_labels: true
+  _metadata: *id003
+  _mgr: !!python/object/apply:pandas.core.internals.managers.BlockManager
+  - !!python/tuple
+    - !!python/object/apply:pandas._libs.internals._unpickle_block
+      - !!python/object/apply:numpy.core.multiarray._reconstruct
+        args:
+        - *id002
+        - !!python/tuple
+          - 0
+        - !!binary |
+          Yg==
+        state: !!python/tuple
+        - 1
+        - !!python/tuple
+          - 2
+          - 32
+        - *id008
+        - false
+        - !!binary |
+          FQAAAAAAAAABAAAAAAAAAAQAAAAAAAAABQAAAAAAAAAOAAAAAAAAAAIAAAAAAAAAFgAAAAAAAAAH
+          AAAAAAAAAAYAAAAAAAAAAwAAAAAAAAAAAAAAAAAAAAwAAAAAAAAADQAAAAAAAAATAAAAAAAAAAkA
+          AAAAAAAAJgAAAAAAAAAcAAAAAAAAAAgAAAAAAAAAEAAAAAAAAAAdAAAAAAAAAAsAAAAAAAAAEQAA
+          AAAAAAAUAAAAAAAAACQAAAAAAAAAJwAAAAAAAAAYAAAAAAAAABcAAAAAAAAADwAAAAAAAAASAAAA
+          AAAAAAoAAAAAAAAAGgAAAAAAAAAZAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAACAAAAAAAAAAMAAAAA
+          AAAABAAAAAAAAAAFAAAAAAAAAAYAAAAAAAAABwAAAAAAAAAIAAAAAAAAAAkAAAAAAAAACgAAAAAA
+          AAALAAAAAAAAAAwAAAAAAAAADQAAAAAAAAAOAAAAAAAAAA8AAAAAAAAAEAAAAAAAAAARAAAAAAAA
+          ABIAAAAAAAAAEwAAAAAAAAAUAAAAAAAAABUAAAAAAAAAFgAAAAAAAAAXAAAAAAAAABgAAAAAAAAA
+          GQAAAAAAAAAaAAAAAAAAABsAAAAAAAAAHAAAAAAAAAAdAAAAAAAAAB4AAAAAAAAAHwAAAAAAAAA=
+      - !!python/object/apply:builtins.slice
+        - 0
+        - 2
+        - 1
+      - 2
+    - !!python/object/apply:pandas._libs.internals._unpickle_block
+      - !!python/object/apply:numpy.core.multiarray._reconstruct
+        args:
+        - *id002
+        - !!python/tuple
+          - 0
+        - !!binary |
+          Yg==
+        state: !!python/tuple
+        - 1
+        - !!python/tuple
+          - 1
+          - 32
+        - *id001
+        - false
+        - !!binary |
+          AAAAAAAAAADjaX3svYjmP5E6W31sx+M/VcSXEdiC4T/kn7eAdwXqP1zNtCY3t+Q/ShEEFnCywz91
+          wm/pvKDeP0jAEMNjBeE/m/+Sp98V5z/E8ovqjF/mPwAAAAAAAAAA9OUVQ2NX4j/wOuD3gEfSP1NQ
+          u13luNs/t/+GFYP25T+1bDbMAnDrP4ClDHkSnOk/kfT5frNM5j+EhrKdb0PZP5qHFh51LuY/mZgw
+          C5dJ5D8CZe1OlDTsP19uw6Szu90/16+HV1oC5z9HEeLongLmPyNKY6NzyOE/AAAAAAAAAAAAAAAA
+          AAAAAHBCUcEf1uw/8ftYZ4NA6z8AAAAAAAAAAA==
+      - !!python/object/apply:builtins.slice
+        - 2
+        - 3
+        - 1
+      - 2
+    - !!python/object/apply:pandas._libs.internals._unpickle_block
+      - !!python/object/apply:numpy.core.multiarray._reconstruct
+        args:
+        - *id002
+        - !!python/tuple
+          - 0
+        - !!binary |
+          Yg==
+        state: !!python/tuple
+        - 1
+        - !!python/tuple
+          - 1
+          - 32
+        - *id005
+        - false
+        - !!binary |
+          bUZ9Phd0GD925hA/wWwOP8aBrj4gRBI/AJh3PtUy2j6iT+8+M7sRPwgUMT8inbM+vhivPo3cgj6k
+          v9Y+yerOPQt2OT4wHNk++4yfPhexGT5+qLo+xziRPmhVfz5XPO09jXLNPQHNZz7xYWg+EZ6mPvuT
+          iz4QlNY+gpxLPrs7Tj4=
+      - !!python/object/apply:builtins.slice
+        - 3
+        - 4
+        - 1
+      - 2
+    - !!python/object/apply:pandas._libs.internals._unpickle_block
+      - !!python/object/apply:numpy.core.multiarray._reconstruct
+        args:
+        - *id002
+        - !!python/tuple
+          - 0
+        - !!binary |
+          Yg==
+        state: !!python/tuple
+        - 1
+        - !!python/tuple
+          - 4
+          - 32
+        - *id008
+        - false
+        - !!binary |
+          kgAAAAAAAAAOAQAAAAAAACsCAAAAAAAAgAIAAAAAAAD4AAAAAAAAADoAAAAAAAAA+gAAAAAAAAAX
+          AAAAAAAAACgBAAAAAAAAjAAAAAAAAABjAQAAAAAAAEMBAAAAAAAA6wIAAAAAAADkAAAAAAAAAK0B
+          AAAAAAAAZAEAAAAAAAACAAAAAAAAAFkAAAAAAAAArgIAAAAAAABDAwAAAAAAAM8BAAAAAAAAZAIA
+          AAAAAAAwAwAAAAAAAIwDAAAAAAAAqgMAAAAAAACsAAAAAAAAAAIAAAAAAAAARAMAAAAAAADxAgAA
+          AAAAAAIAAAAAAAAAfgMAAAAAAAApAwAAAAAAAPUAAAAAAAAA1wEAAAAAAAC9AgAAAAAAABsDAAAA
+          AAAAcAEAAAAAAADYAAAAAAAAADgBAAAAAAAAjwAAAAAAAACuAQAAAAAAAB0BAAAAAAAASQIAAAAA
+          AAC6AQAAAAAAAKMDAAAAAAAAkQEAAAAAAABUAgAAAAAAAJUBAAAAAAAAZQAAAAAAAAD4AAAAAAAA
+          AIMDAAAAAAAA4QMAAAAAAAB2AgAAAAAAAC4DAAAAAAAAjgMAAAAAAADlAwAAAAAAAOYDAAAAAAAA
+          /QAAAAAAAABPAAAAAAAAAOEDAAAAAAAAnAMAAAAAAABZAAAAAAAAAOYDAAAAAAAAgAMAAAAAAABV
+          AAAAAAAAAKQAAAAAAAAAGAEAAAAAAAAoAAAAAAAAAFgBAAAAAAAATwEAAAAAAAAxAgAAAAAAAOcC
+          AAAAAAAAAwMAAAAAAABYAwAAAAAAAIwBAAAAAAAAogIAAAAAAADyAAAAAAAAAAQAAAAAAAAAAgAA
+          AAAAAABOAAAAAAAAALQAAAAAAAAACwIAAAAAAADMAQAAAAAAAHgBAAAAAAAAuwIAAAAAAABtAgAA
+          AAAAAI4CAAAAAAAAZwIAAAAAAAD6AQAAAAAAAK4CAAAAAAAA/gEAAAAAAAARAwAAAAAAAJMDAAAA
+          AAAAOwMAAAAAAAAFAAAAAAAAAAgAAAAAAAAAuAAAAAAAAAA0AQAAAAAAAIsBAAAAAAAA5gAAAAAA
+          AADkAQAAAAAAAPABAAAAAAAAawIAAAAAAABJAwAAAAAAAIIDAAAAAAAA0wMAAAAAAABxAgAAAAAA
+          AOMCAAAAAAAAfQEAAAAAAAA9AAAAAAAAANEAAAAAAAAAfwAAAAAAAABPAQAAAAAAAKYCAAAAAAAA
+          VQIAAAAAAADaAQAAAAAAAHADAAAAAAAAbwMAAAAAAADzAgAAAAAAAPMCAAAAAAAATgIAAAAAAAD/
+          AgAAAAAAAIcCAAAAAAAAkwMAAAAAAADjAwAAAAAAAMADAAAAAAAAfAAAAAAAAAB6AAAAAAAAAA==
+      - !!python/object/apply:builtins.slice
+        - 4
+        - 8
+        - 1
+      - 2
+    - !!python/object/apply:pandas._libs.internals._unpickle_block
+      - !!python/object/apply:numpy.core.multiarray._reconstruct
+        args:
+        - *id002
+        - !!python/tuple
+          - 0
+        - !!binary |
+          Yg==
+        state: !!python/tuple
+        - 1
+        - !!python/tuple
+          - 1
+          - 32
+        - *id004
+        - false
+        - - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+      - !!python/object/apply:builtins.slice
+        - 8
+        - 9
+        - 1
+      - 2
+    - !!python/object/apply:pandas._libs.internals._unpickle_block
+      - !!python/object/apply:numpy.core.multiarray._reconstruct
+        args:
+        - *id002
+        - !!python/tuple
+          - 0
+        - !!binary |
+          Yg==
+        state: !!python/tuple
+        - 1
+        - !!python/tuple
+          - 1
+          - 32
+        - *id004
+        - false
+        - - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+          - Tree
+      - !!python/object/apply:builtins.slice
+        - 9
+        - 10
+        - 1
+      - 2
+    - !!python/object/apply:pandas._libs.internals._unpickle_block
+      - !!python/object/apply:numpy.core.multiarray._reconstruct
+        args:
+        - *id002
+        - !!python/tuple
+          - 0
+        - !!binary |
+          Yg==
+        state: !!python/tuple
+        - 1
+        - !!python/tuple
+          - 1
+          - 32
+        - *id004
+        - false
+        - - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+          - denseanno3.JPG
+      - !!python/object/apply:builtins.slice
+        - 10
+        - 11
+        - 1
+      - 2
+    - !!python/object/apply:pandas._libs.internals._unpickle_block
+      - !!python/object/apply:numpy.core.multiarray._reconstruct
+        args:
+        - *id002
+        - !!python/tuple
+          - 0
+        - !!binary |
+          Yg==
+        state: !!python/tuple
+        - 1
+        - !!python/tuple
+          - 1
+          - 32
+        - !!python/object/apply:numpy.dtype
+          args:
+          - b1
+          - false
+          - true
+          state: !!python/tuple
+          - 3
+          - '|'
+          - null
+          - null
+          - null
+          - -1
+          - -1
+          - 0
+        - false
+        - !!binary |
+          AAEBAQEBAAEBAQEAAQABAQEBAQABAQEBAQEBAAABAQA=
+      - !!python/object/apply:builtins.slice
+        - 11
+        - 12
+        - 1
+      - 2
+  - - !!python/object/apply:pandas.core.indexes.base._new_Index
+      - *id006
+      - data: !!python/object/apply:numpy.core.multiarray._reconstruct
+          args:
+          - *id002
+          - !!python/tuple
+            - 0
+          - !!binary |
+            Yg==
+          state: !!python/tuple
+          - 1
+          - !!python/tuple
+            - 12
+          - *id004
+          - false
+          - - prediction_id
+            - truth_id
+            - IoU
+            - score
+            - xmin
+            - xmax
+            - ymin
+            - ymax
+            - predicted_label
+            - true_label
+            - image_path
+            - match
+        name: null
+    - !!python/object/apply:pandas.core.indexes.base._new_Index
+      - *id007
+      - name: null
+        start: 0
+        step: 1
+        stop: 32
+  _typ: dataframe
+  attrs: {}

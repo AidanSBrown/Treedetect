@@ -12,9 +12,13 @@ from shapely import geometry
 
 
 df = shapefile_to_annotations(
-    shapefile="/Users/aidanbrown/Desktop/Annolog/SHP/mixanno2.shp", 
-    rgb="/Users/aidanbrown/Desktop/Annolog/img/mixanno1b.png", convert_to_boxes=True, savedir="."
+    shapefile="/Users/aidanbrown/Desktop/Annolog/QGIS/ex.shp", 
+    rgb="/Users/aidanbrown/Desktop/Annolog/img/ex.png", convert_to_boxes=False, 
+    savedir=".",
 )
+### need to figure out buffer size should not be one pixel idk whats best
+
+
 
 # # print(df)
 # df.to_csv("highanno.csv",index=False)
@@ -39,6 +43,6 @@ print("Number of annotations:", num_annotations)
 # csv_file_path = "dronestuff/Data/highannodata.csv"
 
 
-df.to_csv('/Users/aidanbrown/Desktop/Annolog/csv/mix1b.csv', index=False)
+df.to_csv('/Users/aidanbrown/Desktop/Annolog/csv/ex.csv', index=False)
 
 
