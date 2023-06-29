@@ -25,7 +25,7 @@ model.trainer.fit(model)
 
 print(f"--- Training on CPU: {(time.time() - start_time):.2f} seconds ---")
 
-model.save_model("dronestuff/testsavemodel.pth")
+# model.save_model("dronestuff/testsavemodel.pth")
 
 
 csv_file = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv/denseanno3trybox.csv")
