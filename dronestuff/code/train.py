@@ -12,32 +12,32 @@ model.use_release()
 
 annotations_file = '/Users/aidanbrown/Desktop/Annolog/imgandcsv/megacsvtry.csv'
 
-model.config["train"]["epochs"] = 2
+model.config["train"]["epochs"] = 7
 model.config["train"]["fast_dev_run"] = False
 model.config["save-snapshot"] = True
 model.config["train"]["csv_file"] = annotations_file
 model.config["train"]["root_dir"] = os.path.dirname(annotations_file)
 
-model.create_trainer()
+# model.create_trainer()
 
-model.use_release()
+# model.use_release()
 
-start_time = time.time()
-model.trainer.fit(model)
+# start_time = time.time()
+# model.trainer.fit(model)
 
-print(f"--- Training on CPU: {(time.time() - start_time):.2f} seconds ---")
+# print(f"--- Training on CPU: {(time.time() - start_time):.2f} seconds ---")
 
-model.save_model("dronestuff/testsavemodel.pth")
+# model.save_model("dronestuff/testsavemodel.pth")
 # #/Users/aidanbrown/Desktop/Annolog/imgandcsv/denseanno1boxes.csv'
 # #model.state_dict(),
 
 
-torch.save(model.model.state_dict(),'dronestuff/testsavemodel.pth')
+# torch.save(model.model.state_dict(),'dronestuff/testsavemodel.pth')
 
 model = main.deepforest()
 model.model.load_state_dict(torch.load('dronestuff/testsavemodel.pth'))
 
-csv_file = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv/denseanno1boxes.csv")
+csv_file = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv/mixanno1copy.txt")
 root_dir = os.path.dirname(csv_file)
 
 
