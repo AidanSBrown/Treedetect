@@ -26,9 +26,10 @@ model.trainer.fit(model)
 print(f"--- Training on CPU: {(time.time() - start_time):.2f} seconds ---")
 
 # model.save_model("dronestuff/testsavemodel.pth")
+#/Users/aidanbrown/Desktop/Annolog/imgandcsv/denseanno1boxes.csv'
 
 
-csv_file = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv/denseanno3trybox.csv")
+csv_file = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv/denseanno1boxes.csv")
 root_dir = os.path.dirname(csv_file)
 results = model.evaluate(csv_file, root_dir, iou_threshold = 0.4)
 print(results)
