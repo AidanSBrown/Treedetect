@@ -5,32 +5,43 @@ import matplotlib.pyplot as plt
 import time
 import torch
 import yaml
+import tempfile
 model = main.deepforest()
 model.use_release()
 
 
-# Example run with short training
-annotations_file = '/Users/aidanbrown/Desktop/Annolog/imgandcsv/denseanno1boxes.csv'
+annotations_file = '/Users/aidanbrown/Desktop/Annolog/imgandcsv/megacsvtry.csv'
 
-model.config["epochs"] = 5
-model.config["save-snapshot"] = False
+model.config["train"]["epochs"] = 2
+model.config["train"]["fast_dev_run"] = False
+model.config["save-snapshot"] = True
 model.config["train"]["csv_file"] = annotations_file
 model.config["train"]["root_dir"] = os.path.dirname(annotations_file)
 
 model.create_trainer()
 
-start_time = time.time()
+model.use_release()
 
+start_time = time.time()
 model.trainer.fit(model)
 
 print(f"--- Training on CPU: {(time.time() - start_time):.2f} seconds ---")
 
-# model.save_model("dronestuff/testsavemodel.pth")
-#/Users/aidanbrown/Desktop/Annolog/imgandcsv/denseanno1boxes.csv'
+model.save_model("dronestuff/testsavemodel.pth")
+# #/Users/aidanbrown/Desktop/Annolog/imgandcsv/denseanno1boxes.csv'
+# #model.state_dict(),
 
+
+torch.save(model.model.state_dict(),'dronestuff/testsavemodel.pth')
+
+model = main.deepforest()
+model.model.load_state_dict(torch.load('dronestuff/testsavemodel.pth'))
 
 csv_file = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv/denseanno1boxes.csv")
 root_dir = os.path.dirname(csv_file)
+
+
+
 results = model.evaluate(csv_file, root_dir, iou_threshold = 0.4)
 print(results)
 

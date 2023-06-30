@@ -5,7 +5,7 @@ import multiprocessing
 
 model = main.deepforest()
 model.use_release()
-
+model.config["workers"] = 0
 multiprocessing.set_start_method('fork')
 
 #if __name__ == '__main__':
@@ -14,7 +14,7 @@ multiprocessing.set_start_method('fork')
     #freeze_support()
 
 
-tile_path = '/Users/aidanbrown/Desktop/Annolog/img/negativesample2.JPG'
+tile_path = '/Users/aidanbrown/Desktop/Annolog/imgandcsv/negativesample2.JPG'
 
 
 predicted_raster = model.predict_tile(tile_path, return_plot=True, 
