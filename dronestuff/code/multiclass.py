@@ -25,9 +25,9 @@ m.config["validation"]["csv_file"] = annotations_file
 m.config["validation"]["root_dir"] = os.path.dirname(annotations_file)
 m.config["validation"]["val_accuracy_interval"] = 1
 
-m.create_trainer()
-m.trainer.fit(m)
-assert m.num_classes == 2
+# m.create_trainer()
+# m.trainer.fit(m)
+# assert m.num_classes == 2
 
 
 
@@ -36,7 +36,7 @@ assert m.num_classes == 2
 
 
 
-model = main.deepforest()
+# model = main.deepforest()
 m.model.load_state_dict(torch.load('dronestuff/multimodel.pth'))
 
 
