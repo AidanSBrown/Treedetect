@@ -1,10 +1,9 @@
-from deepforest import main, utilities
+from deepforest import main
 import os
 import torch
 
 
 m = main.deepforest(num_classes=2,label_dict={"Dead":0,"Alive":1})
-
 
 deepforest_release_model = main.deepforest()
 deepforest_release_model.use_release()
@@ -25,9 +24,9 @@ m.config["validation"]["csv_file"] = annotations_file
 m.config["validation"]["root_dir"] = os.path.dirname(annotations_file)
 m.config["validation"]["val_accuracy_interval"] = 1
 
-# m.create_trainer()
-# m.trainer.fit(m)
-# assert m.num_classes == 2
+m.create_trainer()
+m.trainer.fit(m)
+assert m.num_classes == 2
 
 
 
@@ -36,7 +35,7 @@ m.config["validation"]["val_accuracy_interval"] = 1
 
 
 
-# model = main.deepforest()
+# # model = main.deepforest()
 m.model.load_state_dict(torch.load('dronestuff/multimodel.pth'))
 
 
