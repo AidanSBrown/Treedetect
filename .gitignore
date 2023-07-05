@@ -1,2 +1,6 @@
 .DS_Store
 .yaml
+*/.multimodel.pth
+*/.testsavemodel.pth
+*/*.pth
+*.pth
