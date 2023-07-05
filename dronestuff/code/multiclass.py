@@ -2,9 +2,7 @@ from deepforest import main
 import os
 import torch
 
-
-m = main.deepforest(num_classes=2,label_dict={"Dead":0,"Alive":1})
-
+m = main.deepforest(num_classes=2, label_dict={"Alive":0,"Dead":0})
 deepforest_release_model = main.deepforest()
 deepforest_release_model.use_release()
 m.model.backbone.load_state_dict(deepforest_release_model.model.backbone.state_dict())
@@ -28,19 +26,19 @@ m.create_trainer()
 m.trainer.fit(m)
 assert m.num_classes == 2
 
+torch.save(m.model.state_dict(),'dronestuff/multimodel.pth')
 
-
-
-# torch.save(m.model.state_dict(),'dronestuff/multimodel.pth')
-
+m.save_model("dronestuff/testsavemodel.pth")
 
 
 # # model = main.deepforest()
 m.model.load_state_dict(torch.load('dronestuff/multimodel.pth'))
-
+# torch.load('dronestuff/multimodel.pth')
 
 csv_file = ('/Users/aidanbrown/Desktop/Annolog/imgandcsv/low1boxclasses.csv')
 root_dir = os.path.dirname(csv_file)
 
 results = m.evaluate(csv_file, root_dir, iou_threshold = 0.4)
 print(results)
+
+

@@ -1,4 +1,4 @@
-from deepforest import main
+from deepforest import main, visualize
 from deepforest import get_data
 import os
 import matplotlib.pyplot as plt
@@ -18,21 +18,25 @@ model.config["save-snapshot"] = True
 model.config["train"]["csv_file"] = annotations_file
 model.config["train"]["root_dir"] = os.path.dirname(annotations_file)
 
-# model.create_trainer()
+model.create_trainer()
 
-# model.use_release()
+model.use_release()
 
-# start_time = time.time()
-# model.trainer.fit(model)
+start_time = time.time()
+model.trainer.fit(model)
 
-# print(f"--- Training on CPU: {(time.time() - start_time):.2f} seconds ---")
+print(f"--- Training on CPU: {(time.time() - start_time):.2f} seconds ---")
+
+torch.save(model.model.state_dict(),'dronestuff/testsavemodel.pth')
+
 
 # model.save_model("dronestuff/testsavemodel.pth")
 # #/Users/aidanbrown/Desktop/Annolog/imgandcsv/denseanno1boxes.csv'
 # #model.state_dict(),
 
 
-# torch.save(model.model.state_dict(),'dronestuff/testsavemodel.pth')
+
+
 
 model = main.deepforest()
 model.model.load_state_dict(torch.load('dronestuff/testsavemodel.pth'))
@@ -46,6 +50,7 @@ results = model.evaluate(csv_file, root_dir, iou_threshold = 0.4)
 print(results)
 
 
+# visualize.plot_prediction_dataframe(predictions, ground_truth, root_dir = os.path.dirname(csv_file))
 
 
 
