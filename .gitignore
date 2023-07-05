@@ -1,6 +1,8 @@
 .DS_Store
 .yaml
-*/.multimodel.pth
-*/.testsavemodel.pth
+*/multimodel.pth
+*/testsavemodel.pth
 */*.pth
 *.pth
+dronestuff/multimodel.pth
+dronestuff/testsavemodel.pth
