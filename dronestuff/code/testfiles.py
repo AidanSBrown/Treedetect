@@ -27,12 +27,12 @@ m.config["validation"]["root_dir"] = os.path.dirname(annotations_file)
 m.config["validation"]["val_accuracy_interval"] = 1
 
 # # Create trainer and fit the model
-m.create_trainer()
-m.trainer.fit(m)
-assert m.num_classes == 2
+# m.create_trainer()
+# m.trainer.fit(m)
+# assert m.num_classes == 2
 
-# # Save the trained model
-torch.save(m.model.state_dict(), 'dronestuff/multimodel.pth')
+# # # Save the trained model
+# torch.save(m.model.state_dict(), 'dronestuff/multimodel.pth')
 
 # Load the trained model
 # m = main.deepforest()
