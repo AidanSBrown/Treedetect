@@ -6,7 +6,8 @@ import numpy as np
 
 dict_labels = {'Dead': 0, 'Alive': 1}
 
-csv_file = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv/low1boxclasses.csv")
+csv_file = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv/Ultimatetraining.txt")
+val_file = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv/UltimateValidation.csv")
 
 multi_class_m = main.deepforest(num_classes=len(dict_labels), label_dict=dict_labels)
 deepforest_release_model = main.deepforest()
@@ -23,9 +24,20 @@ multi_class_m.config["train"]['epochs'] = 10
 multi_class_m.config["workers"] = 0
 
 
+multi_class_m.config["validation"]["csv_file"] = val_file
+multi_class_m.config["validation"]["root_dir"] = os.path.dirname(val_file)
+multi_class_m.config["validation"]["val_accuracy_interval"] = 1
+
+
+
 multi_class_m.create_trainer(log_every_n_steps=1)
 multi_class_m.trainer.fit(multi_class_m)
 assert multi_class_m.num_classes == len(dict_labels)
+
+
+torch.save(multi_class_m.model.state_dict(),'dronestuff/newmultimodel.pth')
+
+multi_class_m.model.load_state_dict(torch.load('dronestuff/multimodel.pth'))
 
 
 
