@@ -18,16 +18,16 @@ model.config["save-snapshot"] = True
 model.config["train"]["csv_file"] = annotations_file
 model.config["train"]["root_dir"] = os.path.dirname(annotations_file)
 
-model.create_trainer()
+# model.create_trainer()
 
-model.use_release()
+# model.use_release()
 
-start_time = time.time()
-model.trainer.fit(model)
+# start_time = time.time()
+# model.trainer.fit(model)
 
-print(f"--- Training on CPU: {(time.time() - start_time):.2f} seconds ---")
+# print(f"--- Training on CPU: {(time.time() - start_time):.2f} seconds ---")
 
-torch.save(model.model.state_dict(),'dronestuff/testsavemodel.pth')
+# torch.save(model.model.state_dict(),'dronestuff/testsavemodel.pth')
 
 
 # model.save_model("dronestuff/testsavemodel.pth")
