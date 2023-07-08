@@ -1,8 +1,10 @@
-from deepforest import main, utilities, get_data
+from deepforest import main, utilities, get_data, preprocess
 import os
 import torch
 import matplotlib.pyplot as plt
 import numpy as np
+import time
+
 
 dict_labels = {'Dead': 0, 'Alive': 1}
 
@@ -19,7 +21,7 @@ multi_class_m.model.head.regression_head.load_state_dict(deepforest_release_mode
 multi_class_m.config["train"]["csv_file"] = (csv_file)
 multi_class_m.config["train"]["root_dir"] = os.path.dirname((csv_file))
 multi_class_m.config["train"]["fast_dev_run"] = False
-multi_class_m.config["batch_size"] = 5
+multi_class_m.config["batch_size"] = 8
 multi_class_m.config["train"]['epochs'] = 10
 multi_class_m.config["workers"] = 0
 
@@ -34,6 +36,9 @@ multi_class_m.create_trainer(log_every_n_steps=1)
 multi_class_m.trainer.fit(multi_class_m)
 assert multi_class_m.num_classes == len(dict_labels)
 
+
+start_time = time.time()
+print(f"--- Training on CPU: {(time.time() - start_time):.2f} seconds ---")
 
 torch.save(multi_class_m.model.state_dict(),'dronestuff/newmultimodel.pth')
 

@@ -30,7 +30,7 @@ m.config["validation"]["val_accuracy_interval"] = 1
 
 # m = main.deepforest()
 m = main.deepforest(num_classes=2, label_dict={"Alive":1,"Dead":0})
-m.model.load_state_dict(torch.load('dronestuff/multimodel.pth'))
+m.model.load_state_dict(torch.load('dronestuff/newmultimodel.pth'))
 # model = torch.load('dronestuff/multimodel.pth')
 
 
