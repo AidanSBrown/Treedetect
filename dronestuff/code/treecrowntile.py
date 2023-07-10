@@ -14,11 +14,11 @@ multiprocessing.set_start_method('fork')
     #freeze_support()
 
 
-tile_path = '/Users/aidanbrown/Desktop/Annolog/imgandcsv/negativesample2.JPG'
+tile_path = '/Users/aidanbrown/Desktop/Annolog/imgandcsv/denseanno2largenoalpha.png'
 
 
 predicted_raster = model.predict_tile(tile_path, return_plot=True, 
-                                      patch_size = 600, patch_overlap = 0.10, 
+                                      patch_size = 400, patch_overlap = 0.10, 
                                       color = (255, 100, 50), thickness = int(3)
                                      )
 plt.imshow(predicted_raster)

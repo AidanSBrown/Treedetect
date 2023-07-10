@@ -6,9 +6,10 @@ import numpy as np
 import time
 
 
+
 dict_labels = {'Dead': 0, 'Alive': 1}
 
-csv_file = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv/Ultimatetraining.txt")
+csv_file = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv/testpixsizeadj.txt")
 val_file = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv/UltimateValidation.csv")
 
 multi_class_m = main.deepforest(num_classes=len(dict_labels), label_dict=dict_labels)
@@ -22,13 +23,13 @@ multi_class_m.config["train"]["csv_file"] = (csv_file)
 multi_class_m.config["train"]["root_dir"] = os.path.dirname((csv_file))
 multi_class_m.config["train"]["fast_dev_run"] = False
 multi_class_m.config["batch_size"] = 8
-multi_class_m.config["train"]['epochs'] = 5
+multi_class_m.config["train"]['epochs'] = 10
 multi_class_m.config["workers"] = 0
 
 
-multi_class_m.config["validation"]["csv_file"] = val_file
-multi_class_m.config["validation"]["root_dir"] = os.path.dirname(val_file)
-multi_class_m.config["validation"]["val_accuracy_interval"] = 1
+# multi_class_m.config["validation"]["csv_file"] = val_file
+# multi_class_m.config["validation"]["root_dir"] = os.path.dirname(val_file)
+# multi_class_m.config["validation"]["val_accuracy_interval"] = 1
 
 
 
@@ -72,7 +73,7 @@ root_dir = os.path.dirname(csv_file)
 # plt.imshow(boxes)
 # plt.show()
 
-
+#/Users/aidanbrown/Desktop/Annolog/imgandcsv/denseanno3.JPG
 tile_path = '/Users/aidanbrown/Desktop/Annolog/imgandcsv/midanno2.JPG'
 csv_file = '/Users/aidanbrown/Desktop/Annolog/imgandcsv/mixsample2box.csv'
 
