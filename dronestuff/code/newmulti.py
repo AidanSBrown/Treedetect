@@ -22,7 +22,7 @@ multi_class_m.config["train"]["csv_file"] = (csv_file)
 multi_class_m.config["train"]["root_dir"] = os.path.dirname((csv_file))
 multi_class_m.config["train"]["fast_dev_run"] = False
 multi_class_m.config["batch_size"] = 8
-multi_class_m.config["train"]['epochs'] = 10
+multi_class_m.config["train"]['epochs'] = 5
 multi_class_m.config["workers"] = 0
 
 
@@ -32,17 +32,16 @@ multi_class_m.config["validation"]["val_accuracy_interval"] = 1
 
 
 
-multi_class_m.create_trainer(log_every_n_steps=1)
-multi_class_m.trainer.fit(multi_class_m)
-assert multi_class_m.num_classes == len(dict_labels)
+# multi_class_m.create_trainer(log_every_n_steps=1)
+# start_time = time.time()
+# multi_class_m.trainer.fit(multi_class_m)
+# assert multi_class_m.num_classes == len(dict_labels)
 
+# print(f"--- Training on CPU: {(time.time() - start_time):.2f} seconds ---")
 
-start_time = time.time()
-print(f"--- Training on CPU: {(time.time() - start_time):.2f} seconds ---")
+# torch.save(multi_class_m.model.state_dict(),'dronestuff/newmultimodel.pth')
 
-torch.save(multi_class_m.model.state_dict(),'dronestuff/newmultimodel.pth')
-
-multi_class_m.model.load_state_dict(torch.load('dronestuff/multimodel.pth'))
+multi_class_m.model.load_state_dict(torch.load('dronestuff/newmultimodel.pth'))
 
 
 
@@ -53,16 +52,16 @@ test_predict = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv/low1.JPG")
 multi_class_m.config["score_thresh"] = 0.0001
 
 
-predicted_raster = multi_class_m.predict_tile(tile_path, return_plot=True, 
-                                      patch_size = 600, patch_overlap = 0.10, 
-                                      color = (255, 100, 50), thickness = int(3)
-                                     )
+# predicted_raster = multi_class_m.predict_tile(tile_path, return_plot=True, 
+#                                       patch_size = 600, patch_overlap = 0.10, 
+#                                       color = (255, 100, 50), thickness = int(3)
+#                                      )
 
 
 # boxes = multi_class_m.predict_image(path=test_predict, return_plot = True, thickness=10, color = (0, 165, 255))
 # predictions_df = multi_class_m.predict_image(path=test_predict, return_plot = False, thickness=10, color = (0, 165, 255))
 
-print(predicted_raster)
+# print(predicted_raster)
 
 
 
@@ -74,13 +73,14 @@ root_dir = os.path.dirname(csv_file)
 # plt.show()
 
 
-tile_path = '/Users/aidanbrown/Desktop/Annolog/imgandcsv/low1.JPG'
+tile_path = '/Users/aidanbrown/Desktop/Annolog/imgandcsv/midanno2.JPG'
+csv_file = '/Users/aidanbrown/Desktop/Annolog/imgandcsv/mixsample2box.csv'
 
-# results = m.evaluate(csv_file, root_dir, iou_threshold = 0.4)
-# print(results)
+results = multi_class_m.evaluate(csv_file, root_dir, iou_threshold = 0.4)
+print(results)
 
 predicted_raster = multi_class_m.predict_tile(tile_path, return_plot=True, 
-                                      patch_size = 600, patch_overlap = 0.10, 
+                                      patch_size = 1000, patch_overlap = 0.25, 
                                       color = (255, 100, 50), thickness = int(3)
                                      )
 # # np.rollaxis(tile_path, 0, 3)

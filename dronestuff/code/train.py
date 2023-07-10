@@ -10,38 +10,48 @@ model = main.deepforest()
 model.use_release()
 
 
-annotations_file = '/Users/aidanbrown/Desktop/Annolog/imgandcsv/megacsvtry.csv'
+train_file = '/Users/aidanbrown/Desktop/Annolog/imgandcsv/testsingleclasstrain.txt'
+val_file = "/Users/aidanbrown/Desktop/Annolog/imgandcsv/testsingleclassval.csv"
 
-model.config["train"]["epochs"] = 7
-model.config["train"]["fast_dev_run"] = False
+model.config["train"]["epochs"] = 5
+model.config["train"]["fast_dev_run"] = True
 model.config["save-snapshot"] = True
-model.config["train"]["csv_file"] = annotations_file
-model.config["train"]["root_dir"] = os.path.dirname(annotations_file)
+model.config["train"]["csv_file"] = train_file
+model.config["train"]["root_dir"] = os.path.dirname(train_file)
 
-# model.create_trainer()
 
-# model.use_release()
+model.config["validation"]["csv_file"] = val_file
+model.config["validation"]["root_dir"] = os.path.dirname(val_file)
+model.config["validation"]["val_accuracy_interval"] = 10
 
-# start_time = time.time()
-# model.trainer.fit(model)
 
-# print(f"--- Training on CPU: {(time.time() - start_time):.2f} seconds ---")
 
-# torch.save(model.model.state_dict(),'dronestuff/testsavemodel.pth')
+
+
+model.create_trainer()
+
+model.use_release()
+
+start_time = time.time()
+model.trainer.fit(model)
+
+print(f"--- Training on CPU: {(time.time() - start_time):.2f} seconds ---")
+
+torch.save(model.model.state_dict(),'dronestuff/testsavemodel.pth')
 
 
 # model.save_model("dronestuff/testsavemodel.pth")
-# #/Users/aidanbrown/Desktop/Annolog/imgandcsv/denseanno1boxes.csv'
-# #model.state_dict(),
+#/Users/aidanbrown/Desktop/Annolog/imgandcsv/denseanno1boxes.csv'
+#model.state_dict(),
+
+model.config["score_thresh"] = 0.000001
 
 
 
-
-
-model = main.deepforest()
+# model = main.deepforest()
 model.model.load_state_dict(torch.load('dronestuff/testsavemodel.pth'))
 
-csv_file = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv/mixanno1copy.txt")
+csv_file = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv/singletest.csv")
 root_dir = os.path.dirname(csv_file)
 
 
