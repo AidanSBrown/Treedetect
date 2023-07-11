@@ -10,7 +10,7 @@ pixel_coords = (500,1000)
 #image_size = (1624, 5000)
 source_crs = "EPSG:32618"
 target_crs = "EPSG:4326"
-csv_file = ('geo.csv')
+csv_file = ('fullanno1.csv')
 image = 'dronestuff/Data/georeftest/Geotest2.tif'
 
 #import pyproj
@@ -87,7 +87,7 @@ def convert_pixel_to_geographic(pixel_coords, image, source_crs, target_crs):
     easting = easting_min + (x * x_scale)
     northing = northing_min + (y * y_scale)
     longitude, latitude = transformer.transform(easting, northing)
-    coord = (longitude, latitude)
+    coord = (latitude, longitude)
 
     return coord
 
