@@ -74,14 +74,14 @@ root_dir = os.path.dirname(csv_file)
 # plt.show()
 
 #/Users/aidanbrown/Desktop/Annolog/imgandcsv/denseanno3.JPG
-tile_path = '/Users/aidanbrown/Desktop/Annolog/imgandcsv/midanno2.JPG'
-csv_file = '/Users/aidanbrown/Desktop/Annolog/imgandcsv/mixsample2box.csv'
+tile_path = '/Users/aidanbrown/Desktop/2019_YELL_2_528000_4978000_image_crop2.png'
+# csv_file = '/Users/aidanbrown/Desktop/Annolog/imgandcsv/denseanno2largeboxesfinal.csv'
 
-results = multi_class_m.evaluate(csv_file, root_dir, iou_threshold = 0.4)
-print(results)
+# results = multi_class_m.evaluate(csv_file, root_dir, iou_threshold = 0.4)
+# print(results)
 
 predicted_raster = multi_class_m.predict_tile(tile_path, return_plot=True, 
-                                      patch_size = 1000, patch_overlap = 0.25, 
+                                      patch_size = 800, patch_overlap = 0.25, 
                                       color = (255, 100, 50), thickness = int(3)
                                      )
 # # np.rollaxis(tile_path, 0, 3)
