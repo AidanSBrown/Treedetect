@@ -34,10 +34,10 @@ def extract_bounds_from_csv(csv_file):
             coordinates.append(bounds_tuple)
     return bounds_tuple
 
-csvfile = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv/negativesample2box.csv")
-list = extract_bounds_from_csv(csvfile)
+# csvfile = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv/negativesample2box.csv")
+# list = extract_bounds_from_csv(csvfile)
 
-print(list)
+# print(list)
 
 
 def split_csv_image(csv_file, output_directory, crop_size):
@@ -73,8 +73,8 @@ def split_csv_image(csv_file, output_directory, crop_size):
                     crop_key = f"{col}_{row}"
                     crop_annotations[crop_key] = []
                     
-                    new_x_min = int(x) - left
-                    new_y = int(y) - top
+                    new_x_min = int(x_min) - left
+                    new_ymin = int(y_min) - top
 
 
 
@@ -131,5 +131,13 @@ crop_size = 400
 
 
 
-# preprocess.split_raster(csv,image,patch_size=400,
-#                  patch_overlap=0.05,allow_empty=True)
+# preprocess.split_raster(annotations_file="/Users/aidanbrown/Desktop/Annolog/imgandcsv/negativesample2box.csv",
+#                         path_to_raster="/Users/aidanbrown/Desktop/Annolog/imgandcsv/negativesample2.JPG",
+#                         # numpy_image="",
+#                         base_dir=".",
+#                         patch_size=400,
+#                         patch_overlap=0.10,
+#                         allow_empty=True)
+
+
+                    
