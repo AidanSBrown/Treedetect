@@ -2,8 +2,8 @@ import csv
 from PIL import Image
 import os
 import Annochange
-
-
+import pandas as pd
+import numpy
 
 def split_csv_images(csv_file, output_directory, crop_size):
     with open(csv_file, 'r') as file:
@@ -70,14 +70,11 @@ def split_csv_images(csv_file, output_directory, crop_size):
 
 
 
-import pandas as pd
-import os
-from PIL import Image
 
 def split_csv_image(csv_file, output_directory, crop_size):
     # Read the CSV file into a pandas DataFrame
     df = pd.read_csv(csv_file)
-
+    
     # Iterate over each row in the DataFrame
     for index, row in df.iterrows():
         image_filename = row['image_path']
@@ -96,6 +93,8 @@ def split_csv_image(csv_file, output_directory, crop_size):
         num_cols = image_width // crop_size
         num_rows = image_height // crop_size
 
+      
+
         # Iterate over crops
         for col in range(num_cols):
             for row_num in range(num_rows):
@@ -104,71 +103,46 @@ def split_csv_image(csv_file, output_directory, crop_size):
                 right = left + crop_size
                 bottom = top + crop_size
 
-                # Check if the crop is within the image bounds
-                if right <= image_width and bottom <= image_height:
-                    # Crop the image
-                    crop = image.crop((left, top, right, bottom))
+                crop = image.crop((left, top, right, bottom))
 
-                    # Save the crop as a new image
-                    crop_filename = f"{os.path.basename(image_filename)}_{col}_{row_num}.jpg"
-                    crop_path = os.path.join(output_directory, crop_filename)
-                    crop.save(crop_path)
-
-                    # Calculate the new coordinates relative to the crop
-                    new_x_min = max(x_min - left, 0)
-                    new_y_min = max(y_min - top, 0)
-                    new_x_max = min(x_max - left, crop_size)
-                    new_y_max = min(y_max - top, crop_size)
-
-                    # Construct the updated annotation DataFrame
-                    updated_annotation = pd.DataFrame([[crop_filename, new_x_min, new_y_min, new_x_max, new_y_max, image_class]],
-                                                      columns=['image_path', 'xmin', 'ymin', 'xmax', 'ymax', 'label'])
-
-                    # Save the annotation to the corresponding CSV file
-                    crop_csv_filename = f"{os.path.basename(image_filename)}_{col}_{row_num}.csv"
-                    crop_csv_path = os.path.join(output_directory, crop_csv_filename)
-                    updated_annotation.to_csv(crop_csv_path, index=False)
-
-# for row in reader:
-#     image_filename = header[0]
-#     image_path = os.path.join(os.path.dirname(csv_file), image_filename)
+                crop_filename = f"{os.path.basename(image_filename)}_{col}_{row_num}.jpg"
+                crop_path = os.path.join(output_directory, crop_filename)
+                crop.save(crop_path)
+        
+        return left,top,right,bottom
+        # things.append(left, top, right, bottom)
 
 
 
-# def split_image_and_annotations(csv_file, output_directory, crop_size):
-#     with open(csv_file, 'r') as file:
-#         reader = csv.reader(file)
-#         header = next(reader)
+                
+                
 
-#         for row in reader:
-#          image_filename = header[0]
-#          image_path = os.path.join(os.path.dirname(csv_file), image_filename)
+# def try_new_method (csv_file, output_directory, crop_size):
+#     """
+#     Crop image and csv file, splitting them for training data
+#     """
+#     reader = csv.reader(csv_file)
+#     df = pd.read_csv(csv_file)
+#     # reader = csv.reader(csv_file)
+#     # next(reader)
+#     # .iterrows, _, 
+#     for row in reader: 
+#         for _, row in df.iterrows():
+#             image_filename = row['image_path']
+#             image_class = row['label']
+#             image_path = os.path.join(os.path.dirname(csv_file), image_filename)
+#             x_min = row['xmin']
+#             y_min = row['ymin']
+#             x_max = row['xmax']
+#             y_max = row['ymax']
 
-
-#         # Find the column indices for required fields
-#         image_path_index = header.index('image_path')
-#         x_min_index = header.index('xmin')
-#         y_min_index = header.index('ymin')
-#         x_max_index = header.index('xmax')
-#         y_max_index = header.index('ymax')
-
-#         # Iterate over each row in the CSV file
-#         for row in reader:
-#             image_path = row[image_path_index]
-#             x_min = int(row[x_min_index])
-#             y_min = int(row[y_min_index])
-#             x_max = int(row[x_max_index])
-#             y_max = int(row[y_max_index])
-
-#             # Load image
 #             image = Image.open(image_path)
 #             image_width, image_height = image.size
 
-#             # Calculate number of crops
 #             num_cols = image_width // crop_size
 #             num_rows = image_height // crop_size
 
-#             # Iterate over crops
+
 #             for col in range(num_cols):
 #                 for row_num in range(num_rows):
 #                     left = col * crop_size
@@ -176,33 +150,59 @@ def split_csv_image(csv_file, output_directory, crop_size):
 #                     right = left + crop_size
 #                     bottom = top + crop_size
 
-#                     # Check if the crop is within the image bounds
-#                     if right <= image_width and bottom <= image_height:
-#                         # Crop the image
-#                         crop = image.crop((left, top, right, bottom))
+#                     crop = image.crop((left, top, right, bottom))
 
-#                         # Save the crop as a new image
-#                         crop_filename = f"{os.path.basename(image_path)}_{col}_{row_num}.jpg"
-#                         crop_path = os.path.join(output_directory, crop_filename)
-#                         crop.save(crop_path)
+#                     crop_filename = f"{os.path.basename(image_filename)}_{col}_{row_num}.jpg"
+#                     crop_path = os.path.join(output_directory, crop_filename)
+#                     crop.save(crop_path)
 
-#                         # Calculate the new coordinates relative to the crop
-#                         new_x_min = max(x_min - left, 0)
-#                         new_y_min = max(y_min - top, 0)
-#                         new_x_max = min(x_max - left, crop_size)
-#                         new_y_max = min(y_max - top, crop_size)
+#                     return left, top, right, bottom
+                    
+#             # crop_annotations = {(file_name): (bounds)}
 
-#                         # Construct the updated annotation string
-#                         updated_annotation = [crop_filename, new_x_min, new_y_min, new_x_max, new_y_max]
+#             if x_min >= left and y_min >= top and x_max <= right and y_max <= bottom:
+            
+#                 new_x_min = max(x_min - left, 0)
+#                 new_y_min = max(y_min - top, 0)
+#                 new_x_max = min(x_max - left, crop_size)
+#                 new_y_max = min(y_max - top, crop_size)
 
-#                         # Save the annotation to the corresponding CSV file
-#                         crop_csv_filename = f"{os.path.basename(image_path)}_{col}_{row_num}.csv"
-#                         crop_csv_path = os.path.join(output_directory, crop_csv_filename)
-#                         with open(crop_csv_path, 'w', newline='') as crop_csv_file:
-#                             writer = csv.writer(crop_csv_file)
-#                             writer.writerow(header)
-#                             writer.writerow(updated_annotation)
+#                 updated_annotation = f"{crop_filename},{new_x_min},{new_y_min},{new_x_max},{new_y_max},{image_class}"
+#                 # crop_annotations.append(updated_annotation)
 
+
+#             header = ("image_path", "xmin", "ymin", "xmax", "ymax", "label")
+
+#             crop_csv_filename = f"{os.path.basename(image_filename)}_{col}_{row_num}.csv"
+#             crop_csv_path = os.path.join(output_directory, crop_csv_filename)
+#             with open(crop_csv_path, 'w', newline='') as crop_csv_file:
+#                 writer = csv.writer(crop_csv_file)
+#                 writer.writerow(header)
+#                 writer.writerows([annotation.split(',') for annotation in crop_annotations])
+
+
+        # for _, row in df.iterrows:
+        # return left, top, right, bottom
+    
+
+# for row in reader:
+#     image_filename = header[0]
+#     image_path = os.path.join(os.path.dirname(csv_file), image_filename)
+
+
+def try_package(csv_file):
+  
+    df = pd.read_csv(csv_file)
+    c = csv.reader(csv_file)
+    for row in c:
+        image_name = row['image_path']
+    
+
+    height = numpy_image.shape[0]
+    width = numpy_image.shape[1]
+    if any(np.array([height, width]) < patch_size):
+        raise ValueError("Patch size of {} is larger than the image dimensions {}".format(
+            patch_size, [height, width]))
 
 
 # {}_{}  {}{}   {}{}
@@ -214,4 +214,6 @@ overlap = 0.10  # No overlap between tiles
 dir = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv")
 
 
-split_csv_image(csvfile,dir,400)
+output = split_csv_image(csvfile,dir,400)
+
+print(output)
