@@ -190,30 +190,30 @@ def split_csv_image(csv_file, output_directory, crop_size):
 #     image_path = os.path.join(os.path.dirname(csv_file), image_filename)
 
 
-def try_package(csv_file):
+# def try_package(csv_file):
   
-    df = pd.read_csv(csv_file)
-    c = csv.reader(csv_file)
-    for row in c:
-        image_name = row['image_path']
+#     df = pd.read_csv(csv_file)
+#     c = csv.reader(csv_file)
+#     for row in c:
+#         image_name = row['image_path']
     
 
-    height = numpy_image.shape[0]
-    width = numpy_image.shape[1]
-    if any(np.array([height, width]) < patch_size):
-        raise ValueError("Patch size of {} is larger than the image dimensions {}".format(
-            patch_size, [height, width]))
+#     height = numpy_image.shape[0]
+#     width = numpy_image.shape[1]
+#     if any(np.array([height, width]) < patch_size):
+#         raise ValueError("Patch size of {} is larger than the image dimensions {}".format(
+#             patch_size, [height, width]))
 
 
 # {}_{}  {}{}   {}{}
 #        ----   ____
 
-csvfile = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv/negativesample2box.csv")
-image_path = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv/negativesample2.JPG")
+csvfile = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv/waytoomanypix/mixsample2box.csv")
+image_path = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv/waytoomanypix/midanno2.JPG")
 overlap = 0.10  # No overlap between tiles
 dir = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv")
 
 
-output = split_csv_image(csvfile,dir,400)
+# split_csv_image(csvfile,dir,800)
 
-print(output)
+
