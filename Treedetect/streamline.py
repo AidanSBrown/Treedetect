@@ -10,9 +10,9 @@ class InputImage():
 
     def __init__(self,
                  df=None,
-                 shapefile=None,
-                 csv_file=None,
-                 shp_path=None):
+                 shapefile_path=None,
+                 image=None,
+                 image_path=None):
         
      """
         #take an array or None and pd df or None ...
@@ -35,9 +35,32 @@ class InputImage():
         as it is a touchy thing that would be wonderful to automate
      """
 
-    raise SyntaxError
-    ValueError
-    TypeError
+        if df is None and shapefile_path is None:
+            ImportError("Needs either pandas dataframe or shapefile path")
+
+
+        if image is None and image_path is None:
+            ImportError("Needs either image as numpy array or image path")
+
+        if shapefile_path:
+            print("hello")
+        ######## convert to pandas df
+        else:
+            dataframe = df
+
+        
+
+
+
+
+
+     
+
+
+
+    
+
+       
         
     
 

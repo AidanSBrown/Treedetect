@@ -6,7 +6,7 @@ import time
 import torch
 import yaml
 import tempfile
-model = main.deepforest()
+model = main.deepforest(config_file="/Users/aidanbrown/Documents/dev/Treedetect/config/aidanconfig1.yml")
 model.use_release()
 
 
@@ -20,9 +20,9 @@ model.config["train"]["csv_file"] = train_file
 model.config["train"]["root_dir"] = os.path.dirname(train_file)
 
 
-model.config["validation"]["csv_file"] = val_file
-model.config["validation"]["root_dir"] = os.path.dirname(val_file)
-model.config["validation"]["val_accuracy_interval"] = 10
+# model.config["validation"]["csv_file"] = val_file
+# model.config["validation"]["root_dir"] = os.path.dirname(val_file)
+# model.config["validation"]["val_accuracy_interval"] = 10
 
 
 
