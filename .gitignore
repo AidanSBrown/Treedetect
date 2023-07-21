@@ -6,3 +6,5 @@
 *.pth
 dronestuff/multimodel.pth
 dronestuff/testsavemodel.pth
+logs
+logs/*
