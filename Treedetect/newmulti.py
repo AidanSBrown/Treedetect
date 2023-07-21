@@ -34,19 +34,19 @@ multi_class_m.config["validation"]["root_dir"] = os.path.dirname(val_file)
 multi_class_m.config["validation"]["val_accuracy_interval"] = 1
 
 
-# multi_class_m.model.load_state_dict(torch.load('dronestuff/updatedmultimodel.pth'))
+multi_class_m.model.load_state_dict(torch.load('dronestuff/updatedmultimodel.pth'))
 
 
-# multi_class_m.create_trainer(log_every_n_steps=1)
-# start_time = time.time()
-# multi_class_m.trainer.fit(multi_class_m)
-# assert multi_class_m.num_classes == len(dict_labels)
+multi_class_m.create_trainer(log_every_n_steps=1)
+start_time = time.time()
+multi_class_m.trainer.fit(multi_class_m)
+assert multi_class_m.num_classes == len(dict_labels)
 
-# print(f"--- Training on CPU: {(time.time() - start_time):.2f} seconds ---")
+print(f"--- Training on CPU: {(time.time() - start_time):.2f} seconds ---")
 
-# torch.save(multi_class_m.model.state_dict(),'dronestuff/updatedmultimodel.pth')
+torch.save(multi_class_m.model.state_dict(),'dronestuff/updatedmultimodel.pth')
 
-# multi_class_m.model.load_state_dict(torch.load('dronestuff/updatedmultimodel.pth'))
+multi_class_m.model.load_state_dict(torch.load('dronestuff/updatedmultimodel.pth'))
 
 
 
