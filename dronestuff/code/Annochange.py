@@ -1,5 +1,5 @@
-import deepforest
 from deepforest import preprocess
+from deepforest import utilities
 import pandas as pd
 import cv2
 import tempfile
@@ -95,10 +95,10 @@ from PIL import Image
 
 
 
-# csvfile = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv/negativesample2box.csv")
-# image_path = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv/negativesample2.JPG")
-# overlap = 0.10  # No overlap between tiles
-# dir = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv")
+csvfile = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv/negativesample2box.csv")
+image_path = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv/negativesample2.JPG")
+overlap = 0.10  # No overlap between tiles
+dir = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv")
 
 
 # split_csv_image(csvfile, dir, 400)
@@ -108,38 +108,41 @@ from PIL import Image
 # Constants
 crop_size = 400
 
-
-
-
 # csvfile = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv/negativesample2box.csv")
 # image_path = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv/negativesample2.JPG")
 # overlap = 0.10  # No overlap between tiles
 # dir = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv")
 
-# split_csv_image(csvfile,dir,dir,crop_size)
-df = deepforest.utilities.shapefile_to_annotations(
-    shapefile="annotations.shp", 
-    rgb="image_path", convert_to_boxes=True, buffer_size=0.15
-)
-
-
-df.to_csv("full_annotations.csv",index=False)
+# # split_csv_image(csvfile,dir,dir,crop_size)
 
 
 
 
-csvfile = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv/waytoomanypix/mixsample2box.csv")
-image_path = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv/waytoomanypix/midanno2.JPG")
+
+# df = utilities.shapefile_to_annotations(
+#     shapefile="/Users/aidanbrown/Desktop/Annolog/Batch2QGIS/Batch_2_7_newlive.shp", 
+#     rgb="/Users/aidanbrown/Desktop/Annolog/Batch2imgs/Batch_2_7.png", convert_to_boxes=False, buffer_size=0.15
+# )
+
+# file_path = '/Users/aidanbrown/Desktop/Annolog/Batch2anno/batch_2_8.csv'
+
+# df.to_csv(file_path,index=False)
+
+
+
+
+csvfile = ("/Users/aidanbrown/Desktop/Annolog/Batch2anno/batch_2_7.csv")
+image_path = ("/Users/aidanbrown/Desktop/Annolog/Batch2imgs/Batch_2_7.png")
 overlap = 0.10 
-dir = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv")
+dir = ("/Users/aidanbrown/Desktop/Annolog/Batch2training")
 
 
 preprocess.split_raster(annotations_file=csvfile,
                         path_to_raster=image_path,
                         # numpy_image="",
                         base_dir=dir,
-                        patch_size=800,
+                        patch_size=500,
                         patch_overlap=0.10,
-                        allow_empty=True)
+                        allow_empty=False)
 
                     
