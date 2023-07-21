@@ -11,8 +11,8 @@ from PIL import Image
 
 dict_labels = {'Dead': 0, 'Alive': 1}
 
-csv_file = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv/midanno2.csv")
-val_file = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv/waytoomanypix/denseanno1boxes.csv")
+csv_file = ("/Users/aidanbrown/Desktop/Annolog/Batch2training/Batch_2_train.csv")
+val_file = ("/Users/aidanbrown/Desktop/Annolog/Batch2training/Batch_2_val.csv")
 
 multi_class_m = main.deepforest(num_classes=len(dict_labels), label_dict=dict_labels)
 deepforest_release_model = main.deepforest()
@@ -34,7 +34,7 @@ multi_class_m.config["validation"]["root_dir"] = os.path.dirname(val_file)
 multi_class_m.config["validation"]["val_accuracy_interval"] = 1
 
 
-multi_class_m.model.load_state_dict(torch.load('dronestuff/updatedmultimodel.pth'))
+multi_class_m.model.load_state_dict(torch.load('models/updatedmultimodel.pth'))
 
 
 multi_class_m.create_trainer(log_every_n_steps=1)
@@ -44,9 +44,9 @@ assert multi_class_m.num_classes == len(dict_labels)
 
 print(f"--- Training on CPU: {(time.time() - start_time):.2f} seconds ---")
 
-torch.save(multi_class_m.model.state_dict(),'dronestuff/updatedmultimodel.pth')
+torch.save(multi_class_m.model.state_dict(),'models/updatedmultimodel.pth')
 
-multi_class_m.model.load_state_dict(torch.load('dronestuff/updatedmultimodel.pth'))
+multi_class_m.model.load_state_dict(torch.load('models/updatedmultimodel.pth'))
 
 
 

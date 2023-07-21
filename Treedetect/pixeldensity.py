@@ -1,4 +1,4 @@
-import newcoord
+import coordref
 import csv
 import pyproj
 
@@ -29,8 +29,8 @@ def pix_density(image, returns=False):
        pixel density
     """
     # Get the info of the image
-    bounds = newcoord.get_bounds(image)
-    image_size = newcoord.get_size(image)
+    bounds = coordref.get_bounds(image)
+    image_size = coordref.get_size(image)
 
     source_crs = "EPSG:32618"
     target_crs = "EPSG:4326"
