@@ -11,42 +11,42 @@ from PIL import Image
 
 dict_labels = {'Dead': 0, 'Alive': 1}
 
-csv_file = ("/Users/aidanbrown/Desktop/Annolog/Batch2training/Batch_2_train.csv")
-val_file = ("/Users/aidanbrown/Desktop/Annolog/Batch2training/Batch_2_val.csv")
+# csv_file = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv/batch1train.csv")
+# val_file = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv/batch1val.txt")
 
-multi_class_m = main.deepforest(num_classes=len(dict_labels), label_dict=dict_labels)
+multi_class_m = main.deepforest(num_classes=len(dict_labels), label_dict=dict_labels, config_file = "/Users/aidanbrown/Documents/dev/Treedetect/config/aidanconfig1.yml")
 deepforest_release_model = main.deepforest()
 deepforest_release_model.use_release()
 multi_class_m.model.backbone.load_state_dict(deepforest_release_model.model.backbone.state_dict())
 multi_class_m.model.head.regression_head.load_state_dict(deepforest_release_model.model.head.regression_head.state_dict())
 
 
-multi_class_m.config["train"]["csv_file"] = (csv_file)
-multi_class_m.config["train"]["root_dir"] = os.path.dirname((csv_file))
-multi_class_m.config["train"]["fast_dev_run"] = False
-multi_class_m.config["batch_size"] = 8
-multi_class_m.config["train"]['epochs'] = 10
-multi_class_m.config["workers"] = 0
+# multi_class_m.config["train"]["csv_file"] = (csv_file)
+# multi_class_m.config["train"]["root_dir"] = os.path.dirname((csv_file))
+# multi_class_m.config["train"]["fast_dev_run"] = False
+multi_class_m.config["batch_size"] = 32
+# multi_class_m.config["train"]['epochs'] = 10
+# multi_class_m.config["workers"] = 0
 
 
-multi_class_m.config["validation"]["csv_file"] = val_file
-multi_class_m.config["validation"]["root_dir"] = os.path.dirname(val_file)
-multi_class_m.config["validation"]["val_accuracy_interval"] = 1
+# multi_class_m.config["validation"]["csv_file"] = val_file
+# multi_class_m.config["validation"]["root_dir"] = os.path.dirname(val_file)
+# multi_class_m.config["validation"]["val_accuracy_interval"] = 1
 
 
-# multi_class_m.model.load_state_dict(torch.load('models/updatedmultimodel.pth'))
+multi_class_m.model.load_state_dict(torch.load('models/newbatch.pth'))
 
 
-# multi_class_m.create_trainer(log_every_n_steps=1)
-# start_time = time.time()
-# multi_class_m.trainer.fit(multi_class_m)
-# assert multi_class_m.num_classes == len(dict_labels)
+multi_class_m.create_trainer(log_every_n_steps=1)
+start_time = time.time()
+multi_class_m.trainer.fit(multi_class_m)
+assert multi_class_m.num_classes == len(dict_labels)
 
-# print(f"--- Training on CPU: {(time.time() - start_time):.2f} seconds ---")
+print(f"--- Training on CPU: {(time.time() - start_time):.2f} seconds ---")
 
-# torch.save(multi_class_m.model.state_dict(),'models/updatedmultimodel.pth')
+torch.save(multi_class_m.model.state_dict(),'models/newbatch.pth')
 
-multi_class_m.model.load_state_dict(torch.load('models/updatedmultimodel.pth'))
+multi_class_m.model.load_state_dict(torch.load('models/newbatch.pth'))
 
 
 tile_path = '/Users/aidanbrown/Desktop/Annolog/imgandcsv/low1_0.png'
@@ -54,12 +54,14 @@ tile_path = '/Users/aidanbrown/Desktop/Annolog/imgandcsv/low1_0.png'
 test_predict = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv/low1_0.png")
 multi_class_m.config["score_thresh"] = 0.01
 
-root_dir = os.path.dirname(csv_file)
+# root_dir = os.path.dirname(csv_file)
 
 #/Users/aidanbrown/Desktop/Annolog/imgandcsv/denseanno3.JPG
 tile_path = '/Users/aidanbrown/Desktop/Annolog/imgandcsv/waytoomanypix/low2anno.png'
 # csv_file = '/Users/aidanbrown/Desktop/Annolog/imgandcsv/denseanno2largeboxesfinal.csv'
 csv = '/Users/aidanbrown/Desktop/Annolog/imgandcsv/testeval.csv'
+# '/Users/aidanbrown/Desktop/Annolog/imgandcsv/testeval copy 2.csv'
+#'/Users/aidanbrown/Desktop/Annolog/imgandcsv/testeval.csv'
 
 root_dir = os.path.dirname(csv)
 

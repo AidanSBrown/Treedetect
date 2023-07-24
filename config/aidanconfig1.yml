@@ -2,10 +2,10 @@
 
 #cpu workers for data loaders
 #Dataloaders
-workers: 1
+workers: 0
 devices: auto
 accelerator: auto
-batch_size: 1
+batch_size: 32
 
 #Non-max supression of overlapping predictions
 nms_thresh: 0.05
@@ -13,8 +13,8 @@ score_thresh: 0.1
 
 train:
 
-    csv_file:
-    root_dir:
+    csv_file: "/Users/aidanbrown/Desktop/Annolog/imgandcsv/batch1train.csv"
+    root_dir: "/Users/aidanbrown/Desktop/Annolog/imgandcsv"
     
     #Optomizer  initial learning rate
     lr: 0.001
@@ -27,8 +27,8 @@ train:
     
 validation:
     #callback args
-    csv_file: 
-    root_dir:
+    csv_file: "/Users/aidanbrown/Desktop/Annolog/imgandcsv/batch1val.txt"
+    root_dir: "/Users/aidanbrown/Desktop/Annolog/imgandcsv"
     #Intersection over union evaluation
     iou_threshold: 0.4
     val_accuracy_interval: 2

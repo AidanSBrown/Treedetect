@@ -6,14 +6,14 @@ from PIL import Image
 
 
 
-# df = utilities.shapefile_to_annotations(
-#     shapefile="/Users/aidanbrown/Desktop/Annolog/Batch2QGIS/Batch_2_8.shp", 
-#     rgb="/Users/aidanbrown/Desktop/Annolog/Batch2imgs/Batch_2_8.png", convert_to_boxes=False, buffer_size=0.15
-# )
+df = utilities.shapefile_to_annotations(
+    shapefile="/Users/aidanbrown/Desktop/Annolog/Batch3QGIS/batch_3_2_dead.shp", 
+    rgb="/Users/aidanbrown/Desktop/Annolog/Batch3imgs/Batch_3_2.png", convert_to_boxes=False, buffer_size=0.15
+)
 
-# file_path = '/Users/aidanbrown/Desktop/Annolog/Batch2anno/batch_2_8.csv'
+file_path = '/Users/aidanbrown/Desktop/Annolog/Batch3anno/batch_3_2_dead.csv'
 
-# df.to_csv(file_path,index=False)
+df.to_csv(file_path,index=False)
 
 
 # csvfile = ("/Users/aidanbrown/Desktop/Annolog/Batch2anno/batch_2_8.csv")

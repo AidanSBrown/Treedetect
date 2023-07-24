@@ -35,18 +35,18 @@ class InputImage():
         as it is a touchy thing that would be wonderful to automate
      """
 
-        if df is None and shapefile_path is None:
-            ImportError("Needs either pandas dataframe or shapefile path")
+        # if df is None and shapefile_path is None:
+        #     ImportError("Needs either pandas dataframe or shapefile path")
 
 
-        if image is None and image_path is None:
-            ImportError("Needs either image as numpy array or image path")
+        # if image is None and image_path is None:
+        #     ImportError("Needs either image as numpy array or image path")
 
-        if shapefile_path:
-            print("hello")
-        ######## convert to pandas df
-        else:
-            dataframe = df
+        # if shapefile_path:
+        #     print("hello")
+        # ######## convert to pandas df
+        # else:
+        #     dataframe = df
 
         
 
