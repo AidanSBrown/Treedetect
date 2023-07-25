@@ -13,8 +13,8 @@ score_thresh: 0.1
 
 train:
 
-    csv_file: "/Users/aidanbrown/Desktop/Annolog/imgandcsv/batch1train.csv"
-    root_dir: "/Users/aidanbrown/Desktop/Annolog/imgandcsv"
+    csv_file: "/Users/aidanbrown/Desktop/Annolog/Batch2training/Batch_2_train.csv"
+    root_dir: "/Users/aidanbrown/Desktop/Annolog/Batch2training"
     
     #Optomizer  initial learning rate
     lr: 0.001
@@ -27,8 +27,8 @@ train:
     
 validation:
     #callback args
-    csv_file: "/Users/aidanbrown/Desktop/Annolog/imgandcsv/batch1val.txt"
-    root_dir: "/Users/aidanbrown/Desktop/Annolog/imgandcsv"
+    csv_file: "/Users/aidanbrown/Desktop/Annolog/Batch2training/Batch_2_val.csv"
+    root_dir: "/Users/aidanbrown/Desktop/Annolog/Batch2training"
     #Intersection over union evaluation
     iou_threshold: 0.4
     val_accuracy_interval: 2

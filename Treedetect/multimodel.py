@@ -37,16 +37,16 @@ multi_class_m.config["batch_size"] = 32
 multi_class_m.model.load_state_dict(torch.load('models/newbatch.pth'))
 
 
-multi_class_m.create_trainer(log_every_n_steps=1)
-start_time = time.time()
-multi_class_m.trainer.fit(multi_class_m)
-assert multi_class_m.num_classes == len(dict_labels)
+# multi_class_m.create_trainer(log_every_n_steps=1)
+# start_time = time.time()
+# multi_class_m.trainer.fit(multi_class_m)
+# assert multi_class_m.num_classes == len(dict_labels)
 
-print(f"--- Training on CPU: {(time.time() - start_time):.2f} seconds ---")
+# print(f"--- Training on CPU: {(time.time() - start_time):.2f} seconds ---")
 
-torch.save(multi_class_m.model.state_dict(),'models/newbatch.pth')
+# torch.save(multi_class_m.model.state_dict(),'models/newbatch.pth')
 
-multi_class_m.model.load_state_dict(torch.load('models/newbatch.pth'))
+multi_class_m.model.load_state_dict(torch.load('models/updatedmultimodel.pth'))
 
 
 tile_path = '/Users/aidanbrown/Desktop/Annolog/imgandcsv/low1_0.png'

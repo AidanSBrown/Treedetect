@@ -1,0 +1,2 @@
+val_classification,val_bbox_regression,epoch,step
+0.891972541809082,0.3519418015503091,0,0
