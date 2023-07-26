@@ -1,30 +1,31 @@
 from deepforest import main
 import os
 import torch
+import pytorch_lightning
 import matplotlib.pyplot as plt
 import numpy as np
 import time
 import pandas as pd
 from PIL import Image
+import multiprocessing
 
-
-
+multiprocessing.set_start_method("fork")
 dict_labels = {'Dead': 0, 'Alive': 1}
 
 # csv_file = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv/batch1train.csv")
 # val_file = ("/Users/aidanbrown/Desktop/Annolog/imgandcsv/batch1val.txt")
 
 multi_class_m = main.deepforest(num_classes=len(dict_labels), label_dict=dict_labels, config_file = "/Users/aidanbrown/Documents/dev/Treedetect/config/aidanconfig1.yml")
-deepforest_release_model = main.deepforest()
-deepforest_release_model.use_release()
-multi_class_m.model.backbone.load_state_dict(deepforest_release_model.model.backbone.state_dict())
-multi_class_m.model.head.regression_head.load_state_dict(deepforest_release_model.model.head.regression_head.state_dict())
+# deepforest_release_model = main.deepforest()
+# deepforest_release_model.use_release()
+# multi_class_m.model.backbone.load_state_dict(deepforest_release_model.model.backbone.state_dict())
+# multi_class_m.model.head.regression_head.load_state_dict(deepforest_release_model.model.head.regression_head.state_dict())
 
 
 # multi_class_m.config["train"]["csv_file"] = (csv_file)
 # multi_class_m.config["train"]["root_dir"] = os.path.dirname((csv_file))
 # multi_class_m.config["train"]["fast_dev_run"] = False
-multi_class_m.config["batch_size"] = 32
+multi_class_m.config["batch_size"] = 16
 # multi_class_m.config["train"]['epochs'] = 10
 # multi_class_m.config["workers"] = 0
 
@@ -34,19 +35,24 @@ multi_class_m.config["batch_size"] = 32
 # multi_class_m.config["validation"]["val_accuracy_interval"] = 1
 
 
-multi_class_m.model.load_state_dict(torch.load('models/newbatch.pth'))
+multi_class_m.model.load_state_dict(torch.load('models/newerbatch.pth'))
 
 
-# multi_class_m.create_trainer(log_every_n_steps=1)
-# start_time = time.time()
-# multi_class_m.trainer.fit(multi_class_m)
-# assert multi_class_m.num_classes == len(dict_labels)
+multi_class_m.create_trainer(log_every_n_steps=1)
+start_time = time.time()
+multi_class_m.trainer.fit(multi_class_m)
+assert multi_class_m.num_classes == len(dict_labels)
 
-# print(f"--- Training on CPU: {(time.time() - start_time):.2f} seconds ---")
+print(f"--- Training on CPU: {(time.time() - start_time):.2f} seconds ---")
 
-# torch.save(multi_class_m.model.state_dict(),'models/newbatch.pth')
+torch.save(multi_class_m.model.state_dict(),'models/newerbatch.pth')
 
-multi_class_m.model.load_state_dict(torch.load('models/updatedmultimodel.pth'))
+
+# after = main.deepforest.load_from_checkpoint("{}/checkpoint.pl".format(tmpdir))
+# pred_after_reload = after.predict_image(path = img_path)
+
+
+multi_class_m.model.load_state_dict(torch.load('models/newerbatch.pth'))
 
 
 tile_path = '/Users/aidanbrown/Desktop/Annolog/imgandcsv/low1_0.png'
