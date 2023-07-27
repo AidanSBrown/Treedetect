@@ -4,9 +4,13 @@ import os
 import matplotlib.pyplot as plt
 from matplotlib import pyplot
 import numpy
+import torch
+
 
 model = main.deepforest(config_file = "/Users/aidanbrown/Documents/dev/Treedetect/config/aidanconfig1.yml")
 model.use_release()
+model = torch.load('models/updatedmultimodel.pth')
+model.model.load_state_dict(torch.load('models/updatedmultimodel.pth'))
 
 
 # image = model.predict_image(path="image-relative-path",return_plot=True) #,return_plot=True

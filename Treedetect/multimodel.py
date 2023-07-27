@@ -25,7 +25,7 @@ multi_class_m = main.deepforest(num_classes=len(dict_labels), label_dict=dict_la
 # multi_class_m.config["train"]["csv_file"] = (csv_file)
 # multi_class_m.config["train"]["root_dir"] = os.path.dirname((csv_file))
 # multi_class_m.config["train"]["fast_dev_run"] = False
-multi_class_m.config["batch_size"] = 16
+# multi_class_m.config["batch_size"] = 16
 # multi_class_m.config["train"]['epochs'] = 10
 # multi_class_m.config["workers"] = 0
 
@@ -35,8 +35,9 @@ multi_class_m.config["batch_size"] = 16
 # multi_class_m.config["validation"]["val_accuracy_interval"] = 1
 
 
-multi_class_m.model.load_state_dict(torch.load('models/newerbatch.pth'))
 
+multi_class_m.model.load_state_dict(torch.load('models/newmulti.pth'))
+# multi_class_m.optimizers.load_state_dict(torch.load('models/updatedmultimodel.pth'))
 
 multi_class_m.create_trainer(log_every_n_steps=1)
 start_time = time.time()
@@ -45,14 +46,14 @@ assert multi_class_m.num_classes == len(dict_labels)
 
 print(f"--- Training on CPU: {(time.time() - start_time):.2f} seconds ---")
 
-torch.save(multi_class_m.model.state_dict(),'models/newerbatch.pth')
+torch.save(multi_class_m.model.state_dict(),'models/newmulti.pth')
 
 
 # after = main.deepforest.load_from_checkpoint("{}/checkpoint.pl".format(tmpdir))
 # pred_after_reload = after.predict_image(path = img_path)
 
 
-multi_class_m.model.load_state_dict(torch.load('models/newerbatch.pth'))
+multi_class_m.model.load_state_dict(torch.load('models/newmulti.pth'))
 
 
 tile_path = '/Users/aidanbrown/Desktop/Annolog/imgandcsv/low1_0.png'
