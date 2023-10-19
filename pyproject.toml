@@ -19,6 +19,7 @@ torch = "^2.0.1"
 deepforest = "^1.2.7"
 ipython = "^8.14.0"
 preprocess = "^2.0.0"
+seaborn = "^0.13.0"
 
 
 [build-system]
