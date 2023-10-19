@@ -5,19 +5,19 @@
 workers: 0
 devices: auto
 accelerator: auto
-batch_size: 16
+batch_size: 32
 
 #Non-max supression of overlapping predictions
 nms_thresh: 0.05
-score_thresh: 0.1
+score_thresh: 0.01
 
 train:
 
-    csv_file: "/Users/aidanbrown/Desktop/Annolog/imgandcsv/batch1train.csv"
-    root_dir: "/Users/aidanbrown/Desktop/Annolog/imgandcsv"
+    csv_file: "/Users/aidanbrown/Desktop/Annolog/Set4training/set_four_train.csv"
+    root_dir: "/Users/aidanbrown/Desktop/Annolog/Set4training"
     
     #Optomizer  initial learning rate
-    lr: 0.001
+    lr: 0.01
 
     #Print loss every n epochs
     epochs: 10
@@ -27,8 +27,8 @@ train:
     
 validation:
     #callback args
-    csv_file: "/Users/aidanbrown/Desktop/Annolog/imgandcsv/batch1val.txt"
-    root_dir: "/Users/aidanbrown/Desktop/Annolog/imgandcsv"
+    csv_file: "/Users/aidanbrown/Desktop/Annolog/Set4training/set_four _val.csv"
+    root_dir: "/Users/aidanbrown/Desktop/Annolog/Set4training"
     #Intersection over union evaluation
     iou_threshold: 0.4
     val_accuracy_interval: 1

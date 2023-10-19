@@ -6,19 +6,25 @@ from PIL import Image
 
 
 
-# df = utilities.shapefile_to_annotations(
-#     shapefile="/Users/aidanbrown/Desktop/Annolog/Batch3QGIS/batch_3_6.shp", 
-#     rgb="/Users/aidanbrown/Desktop/Annolog/Batch3imgs/Batch_3_6.png", convert_to_boxes=False, buffer_size=0.15
-# )
-
-# file_path = '/Users/aidanbrown/Desktop/Annolog/Batch3anno/batch_3_6.csv'
-
-# df.to_csv(file_path,index=False)
+df = utilities.shapefile_to_annotations(
+    shapefile="/Users/aidanbrown/Desktop/Annolog/Potential_testing_images/Val_dense.shp", 
+    rgb="/Users/aidanbrown/Desktop/Annolog/Potential_testing_images/Val_Dense.png", convert_to_boxes=False, buffer_size=0.15
+)
 
 
-# csvfile = ("/Users/aidanbrown/Desktop/Annolog/Batch3anno/batch_3_9.csv")
-# image_path = ("/Users/aidanbrown/Desktop/Annolog/Batch3imgs/Batch_3_9.png")
-# dir = ("/Users/aidanbrown/Desktop/Annolog/Batch3training")
+
+
+
+
+
+file_path = '/Users/aidanbrown/Desktop/Annolog/Potential_testing_images/val_dense'
+
+df.to_csv(file_path,index=False)
+
+
+# csvfile = ("/Users/aidanbrown/Desktop/Annolog/Set4anno/set_4_4.csv")
+# image_path = ("/Users/aidanbrown/Desktop/Annolog/Set4imgs/set_4_4.png")
+# dir = ("/Users/aidanbrown/Desktop/Annolog/Set4training")
 
 
 # preprocess.split_raster(annotations_file=csvfile,

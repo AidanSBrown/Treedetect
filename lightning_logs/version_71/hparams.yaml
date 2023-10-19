@@ -1,0 +1,5 @@
+config_file: config/aidanconfig1.yml
+label_dict:
+  Tree: 0
+num_classes: 1
+transforms: null

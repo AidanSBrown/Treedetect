@@ -8,3 +8,5 @@ dronestuff/multimodel.pth
 dronestuff/testsavemodel.pth
 logs
 logs/*
+*.pth copy
+*/*.pth copy
