@@ -1,6 +1,0 @@
-config_file: /Users/aidanbrown/Documents/dev/Treedetect/config/aidanconfig1.yml
-label_dict:
-  Alive: 1
-  Dead: 0
-num_classes: 2
-transforms: null
