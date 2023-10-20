@@ -1,0 +1,2 @@
+image_path, xmin, ymin, xmax, ymax, label
+negativesample.jpeg, 0,0,0,0,"Tree"
