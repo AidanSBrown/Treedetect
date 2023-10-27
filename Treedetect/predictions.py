@@ -39,7 +39,7 @@ dict_labels = {'Dead': 0, 'Alive': 1}
 
 multi_class_m = main.deepforest(num_classes=2, label_dict=dict_labels, config_file = "/Users/aidanbrown/Documents/dev/Treedetect/config/aidanconfig1.yml")
 
-multi_class_m.model.load_state_dict(torch.load('models/newmulti.pth'))
+multi_class_m.model.load_state_dict(torch.load('models/mostacc.pth'))
 
 
 ## predicting larger tile
