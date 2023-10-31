@@ -1,6 +1,5 @@
 from deepforest import main
 import multiprocessing
-import os
 import matplotlib.pyplot as plt
 from matplotlib import pyplot
 import numpy
@@ -43,12 +42,12 @@ multi_class_m.model.load_state_dict(torch.load('models/mostacc.pth'))
 
 
 ## predicting larger tile
-predicted_raster = multi_class_m.predict_tile(tile_path, return_plot=False, 
-                                      patch_size = 500, patch_overlap = 0.10, 
-                                      color = (255, 100, 50), thickness = int(3)
-                                     )
+# predicted_raster = multi_class_m.predict_tile(tile_path, return_plot=False, 
+#                                       patch_size = 500, patch_overlap = 0.10, 
+#                                       color = (255, 100, 50), thickness = int(3)
+#                                      )
 
-print(predicted_raster)
+# print(predicted_raster)
 # plt.imshow(predicted_raster)
 # plt.show()
 
@@ -60,16 +59,19 @@ print(predicted_raster)
 
 # ##way to combine these into one usable function??
 
-def predict(tile = None, 
+def predicting(tile = None, 
             image = None, 
-            file = None, 
+            file = None,
+            string = None, 
             return_plot = False):
     """
     Combining the functionality of three deepforest predict functions for easier access
 
-    tile: path to larger tile image (recomended for over 40^2 Meters large area)
-    image: path to smaller image (specify how to tell
-    file: path to file of images for prediction
+    tile: specify if using a tile (recomended for over 40^2 meters large area)
+    image: specify if using a smaller image (specify how to tell)
+    file: specify if using a file pointing to images
+    string: Path to your object
+
     
     ##can this be where I solve the pixel density issue??
     """
@@ -78,24 +80,27 @@ def predict(tile = None,
 
 
     if tile:
-        predicted_raster = multi_class_m.predict_tile(tile, return_plot=return_plot, 
+        predicted_raster = multi_class_m.predict_tile(image=string, return_plot=return_plot, 
                                       patch_size = 500, patch_overlap = 0.10, 
                                       color = (255, 100, 50), thickness = int(3)
                                      )
-        plt.imshow(predicted_raster)
+        # plt.imshow(predicted_raster)
         plt.show()
         return predicted_raster
         
     if image:
-        image = model.predict_image(path=image,return_plot=return_plot) 
+        image = model.predict_image(string,return_plot=return_plot) 
         plt.imshow(image[:,:,::-1])
         plt.show()
 
     if file:
-        boxes = model.predict_file(csv_file=file, root_dir = '/Users/aidanbrown/Documents/dev/TreeDetect',savedir=".")
+        boxes = model.predict_file(csv_file=string, root_dir = '/Users/aidanbrown/Documents/dev/TreeDetect',savedir=".")
         return boxes
     
     if tile is None and image is None and file is None:
         ImportError("must have an input")
+
+
+predicting("/Users/aidanbrown/Documents/dev/Treedetect/data/Small1.jpg")
 
 

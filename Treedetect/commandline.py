@@ -1,6 +1,6 @@
 import argparse
 import predictions
-
+import deepforest
 
 
 def train(tile, pics):
@@ -10,13 +10,15 @@ def train(tile, pics):
 def predict(otype, string):
     # Implement functionality for prediction
 
-    predicted_raster = predictions.predict.predict_tile(string, return_plot=False, 
-                                      patch_size = 500, patch_overlap = 0.10, 
-                                      color = (255, 100, 50), thickness = int(3)
+    predicted_raster = predictions.predicting(
+                                     otype,
+                                     string, 
+                                     return_plot=True
                                      )
 
-    print(predicted_raster)
+    # print(predicted_raster)
     print(f"Predict function called with arguments: otype={otype}, string={string}")
+    return predicted_raster
 
 def main():
     parser = argparse.ArgumentParser(description="Command-line tool for Treedetect package")
