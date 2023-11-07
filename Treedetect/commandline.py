@@ -6,15 +6,15 @@ from deepforest import main as df
 # importing name as is conflicts with main function
 
 
-def predict_tile(multi_class_m, string, return_plot=False):
+def predict_tile(model, string, return_plot=False):
     # Implement functionality for prediction
 
-    predicted_raster = multi_class_m.predict_tile(image=string, return_plot=return_plot, 
+    predicted_raster = model.predict_tile(raster_path=string, return_plot=return_plot, 
                                       patch_size = 500, patch_overlap = 0.10, 
                                       color = (255, 100, 50), thickness = int(3)
                                      )
         # plt.imshow(predicted_raster)
-    plt.show()
+    plt.show(predicted_raster)
 
     # print(predicted_raster)
     print(f"Predict function called with arguments: string = {string}, return_plot = {return_plot}")
@@ -50,18 +50,22 @@ def main():
     
     # Subparser for the "predict_tile" command
     predict_parser = subparsers.add_parser("predict_tile", help="Make treecrown predictions of a tile image with model")
-    predict_parser.add_argument("string", help="Specify the path to the object")
+    predict_parser.add_argument("string", 
+                                type=str,
+                                help="Specify the path to the object")
     predict_parser.add_argument("return_plot", 
                                 choices=["image", "dataframe"],
                                 default="image",
                                 help="Specify whether you want model to return an image with plotted predictions or to return a dataframe with predictions)")
     
     args = parser.parse_args()
+    string = args.string
 
     if args.command == "train":
         train(args.tile, args.pics)
     elif args.command == "predict_tile":
-        predict_tile(args.string)
+        predict_tile(model=multi_class_m,
+                     string=string)
 
     if args.return_plot == "image":
         predict_tile(args.string, return_plot=True)
