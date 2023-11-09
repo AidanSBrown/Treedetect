@@ -75,9 +75,11 @@ def main():
      plt.show()
       
     elif args.return_plot == "dataframe":
-        predict_tile(model=multi_class_m,
+        predictionsdf = predict_tile(model=multi_class_m,
                      string=args.string,
                      return_plot=False)
+        print (predictionsdf)
+        
 
 
 if __name__ == "__main__":
