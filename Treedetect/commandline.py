@@ -1,7 +1,7 @@
 import argparse
 import deepforest
 import torch
-import matplotlib as plt
+import matplotlib.pyplot as plt
 from deepforest import main as df
 # importing name as is conflicts with main function
 
@@ -9,16 +9,16 @@ from deepforest import main as df
 def predict_tile(model, string, return_plot=False):
     # Implement functionality for prediction
 
+   
     predicted_raster = model.predict_tile(raster_path=string, return_plot=return_plot, 
                                       patch_size = 500, patch_overlap = 0.10, 
                                       color = (255, 100, 50), thickness = int(3)
                                      )
         # plt.imshow(predicted_raster)
-    plt.show(predicted_raster)
-
-    # print(predicted_raster)
     print(f"Predict function called with arguments: string = {string}, return_plot = {return_plot}")
     return predicted_raster
+
+  
 
 
 def train(tile, pics):
@@ -59,18 +59,25 @@ def main():
                                 help="Specify whether you want model to return an image with plotted predictions or to return a dataframe with predictions)")
     
     args = parser.parse_args()
-    string = args.string
+    # string = args.string
 
-    if args.command == "train":
-        train(args.tile, args.pics)
-    elif args.command == "predict_tile":
-        predict_tile(model=multi_class_m,
-                     string=string)
+    # if args.command == "train":
+    #     train(args.tile, args.pics)
+    # elif args.command == "predict_tile":
+    #     predict_tile(model=multi_class_m,
+    #                  string=string)
 
     if args.return_plot == "image":
-        predict_tile(args.string, return_plot=True)
+     plot = predict_tile(model=multi_class_m,
+                         string=args.string, 
+                         return_plot=True)
+     plt.imshow(plot)
+     plt.show()
+      
     elif args.return_plot == "dataframe":
-        predict_tile(args.string,return_plot=False)
+        predict_tile(model=multi_class_m,
+                     string=args.string,
+                     return_plot=False)
 
 
 if __name__ == "__main__":
