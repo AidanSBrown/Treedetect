@@ -24,11 +24,15 @@ class Inputtraining():
         Takes one image and its hand-annotations and converts them for training, please keep the image and annotation file in the same folder for best preformance
 
         Args:
-        df: A dataframe of annotations
-        shapefile_path: Path to a shapefile of image annotations
-        image: Image to read which is a numpy/array
-        image_path: Path to image 
+            df: A dataframe of annotations
+            shapefile_path: Path to a shapefile of image annotations
+            image: Image to read which is a numpy/array
+            image_path: Path to image 
+        
+        Returns:
+            A .pth file model trained on input data
 
+        
     
      """
      
@@ -61,6 +65,25 @@ class Inputtraining():
 
     def test(self):
        print (self.df)
+
+    ##what next - 
+       #have the csv as a df,
+       #option to save as df
+       #split image into chunks and do that whole split process, keep it all saved in memory 
+       #train the model on it
+       #need to make this accessable to other's config files, currently just using own
+
+        
+    # preprocess.split_raster(annotations_file=csvfile,
+    #                         path_to_raster=image_path,
+    #                         # numpy_image="",
+    #                         base_dir=dir,
+    #                         patch_size=500,
+    #                         patch_overlap=0.05,
+    #                         allow_empty=False)
+
+       
+
 
 
     

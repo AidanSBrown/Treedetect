@@ -3,6 +3,7 @@ import deepforest
 import torch
 import matplotlib.pyplot as plt
 from deepforest import main as df
+from classes import Inputtraining as training
 # importing name as is conflicts with main function
 
 
@@ -23,6 +24,8 @@ def predict_tile(model, string, return_plot=False):
 
 def train(tile, pics):
     # Implement functionality for training
+    trainmodel = training(tile, pics)
+
     print(f"Train function called with arguments: tile={tile}, pics={pics}")
 
 
@@ -32,7 +35,8 @@ def main():
     dict_labels = {'Dead': 0, 'Alive': 1}
 
     multi_class_m = df.deepforest(num_classes=len(dict_labels), 
-                                    label_dict=dict_labels, config_file = "/Users/aidanbrown/Documents/dev/Treedetect/config/aidanconfig1.yml")
+                                    label_dict=dict_labels, 
+                                    config_file = "/Users/aidanbrown/Documents/dev/Treedetect/config/aidanconfig1.yml")
     multi_class_m.model.load_state_dict(torch.load('models/mostacc.pth'))
 
 
@@ -43,8 +47,9 @@ def main():
     
     # Subparser for the "train" command
     train_parser = subparsers.add_parser("train", help="Train the model")
-    train_parser.add_argument("tile", help="Specify the tile argument")
-    train_parser.add_argument("pics", nargs="+",
+    train_parser.add_argument("shapefile", help="path to .shp file annotations",
+                              type=str)
+    train_parser.add_argument("image", nargs="+",
                               choices=["image", "dataframe"],
                                help="Specify one or more pic arguments")
     
