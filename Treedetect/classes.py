@@ -1,12 +1,7 @@
-import deepforest 
 import pandas as pd
-import rasterio as rio
-import numpy as np
 from deepforest import main
-import torch
 import matplotlib.pyplot as plt
 from PIL import Image
-import geopandas as gpd
 from deepforest import utilities
 
 
