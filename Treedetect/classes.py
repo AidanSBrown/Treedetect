@@ -40,8 +40,8 @@ class Inputtraining():
 
      if shapefile_path:   
           self.df = utilities.shapefile_to_annotations(
-                    shapefile="/Users/aidanbrown/Desktop/Annolog/Potential_testing_images/Val_dense.shp", 
-                    rgb="/Users/aidanbrown/Desktop/Annolog/Potential_testing_images/Val_Dense.png", convert_to_boxes=False, buffer_size=0.15
+                    shapefile=shapefile_path, 
+                    rgb=image, convert_to_boxes=False, buffer_size=0.15
                      )  
           print("Reading shapefile from disk")
         ######## convert to pandas df
@@ -79,11 +79,11 @@ class Inputtraining():
 
        
 
-
-
+shpfl = "/Users/aidanbrown/Desktop/Annolog/Potential_testing_images/Val_dense.shp"
+img = "/Users/aidanbrown/Desktop/Annolog/Potential_testing_images/Val_Dense.png"
     
-instance = Inputtraining(shapefile_path="/Users/aidanbrown/Desktop/Annolog/Batch3QGIS/batch_3_8.shp",
-              image_path="/Users/aidanbrown/Desktop/Annolog/Batch3imgs/Batch_3_8.png")
+instance = Inputtraining(shapefile_path=shpfl,
+              image_path=img)
 
 instance.test()
 

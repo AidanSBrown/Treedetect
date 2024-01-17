@@ -24,6 +24,11 @@ def predict_tile(model, string, return_plot=False):
 def train(tile, pics):
     # Implement functionality for training
     trainmodel = training(tile, pics)
+    
+    # take tile image and pictures 
+    # Add geolocate if tile?
+
+
 
     print(f"Train function called with arguments: tile={tile}, pics={pics}")
 
