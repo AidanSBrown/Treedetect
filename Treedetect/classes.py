@@ -38,16 +38,6 @@ class Inputtraining():
      if image is None and image_path is None:
             raise ImportError("Needs either image as numpy array or image path")
 
-     if shapefile_path:   
-          self.df = utilities.shapefile_to_annotations(
-                    shapefile=shapefile_path, 
-                    rgb=image, convert_to_boxes=False, buffer_size=0.15
-                     )  
-          print("Reading shapefile from disk")
-        ######## convert to pandas df
-     else:
-        self.dataframe = df
-        print("using dataframe provided")
 
      if image_path:
             self.image = Image.open(image_path)
@@ -57,6 +47,17 @@ class Inputtraining():
           self.image = image
           print("Using numpy image provided")
 
+     if shapefile_path:   
+          self.df = utilities.shapefile_to_annotations(
+                    shapefile=shapefile_path, 
+                    rgb=image, convert_to_boxes=False, buffer_size=0.15
+                     )  
+          print("Reading shapefile from disk")
+        ######## convert to pandas df
+         
+     else:
+        self.dataframe = df
+        print("using dataframe provided")
 
     def test(self):
        print (self.df)
