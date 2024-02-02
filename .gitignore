@@ -11,3 +11,4 @@ logs/*
 *.pth copy
 */*.pth copy
 __pycache__
+.python-version
