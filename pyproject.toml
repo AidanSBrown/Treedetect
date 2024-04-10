@@ -1,5 +1,5 @@
 [tool.poetry]
-name = "dronestuff"
+name = "Treedetect"
 version = "0.1.0"
 description = ""
 authors = ["AidanSBrown <aidansbrown@gwu.edu>"]
