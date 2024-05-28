@@ -4,9 +4,12 @@ version = "0.1.0"
 description = ""
 authors = ["AidanSBrown <aidansbrown@gwu.edu>"]
 readme = "README.md"
+packages = [{include = "Treedetect"}]
 
 [tool.poetry.scripts]
-treedetect = "treedetect.main:main"
+Treedetect = "Treedetect.main:main"
+
+
 
 [tool.poetry.dependencies]
 python = "^3.11"
