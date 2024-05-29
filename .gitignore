@@ -12,3 +12,4 @@ logs/*
 */*.pth copy
 __pycache__
 .python-version
+tests/*.png
