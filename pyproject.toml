@@ -12,7 +12,7 @@ Treedetect = "Treedetect.main:main"
 
 
 [tool.poetry.dependencies]
-python = "^3.11"
+python = "^3.10"
 scikit-image = "^0.20.0"
 matplotlib = "^3.7.1"
 imagecodecs = "^2023.3.16"
