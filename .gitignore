@@ -13,3 +13,4 @@ logs/*
 __pycache__
 .python-version
 tests/*.png
+data/projectresults/*gdf.csv
