@@ -16,4 +16,4 @@ tests/*.png
 data/projectresults/*gdf.csv
 WebODM
 data/WEBODM
-.csv
+*.csv
