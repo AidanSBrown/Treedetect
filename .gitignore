@@ -17,3 +17,4 @@ data/projectresults/*gdf.csv
 WebODM
 data/WEBODM
 *.csv
+*.png
