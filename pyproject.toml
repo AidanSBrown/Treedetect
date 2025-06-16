@@ -21,13 +21,21 @@ geopandas = "^0.12.2"
 xarray = "^2023.4.2"
 rioxarray = "^0.14.1"
 earthpy = "^0.9.4"
-torch = "^2.0.1"
+torch = {version = "2.3.0", source = "pytorch"}
 ipython = "^8.14.0"
 preprocess = "^2.0.0"
 seaborn = "^0.13.0"
 deepforest = "^1.3.3"
+torchvision = {version = "0.18.0", source = "pytorch"}
+torchaudio = {version = "2.3.0", source = "pytorch"}
+segment-anything = "^1.0"
 
 
 [build-system]
 requires = ["poetry-core"]
 build-backend = "poetry.core.masonry.api"
+
+[[tool.poetry.source]]
+name = "pytorch"
+url = "https://download.pytorch.org/whl/cu118" # Adjust the CUDA version as needed
+priority = "explicit"
