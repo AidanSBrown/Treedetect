@@ -19,3 +19,4 @@ data/WEBODM
 *.csv
 *.png
 *.sh
+*.json
