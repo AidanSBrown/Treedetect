@@ -21,3 +21,4 @@ data/WEBODM
 *.sh
 *.json
 *.txt
+models/*
