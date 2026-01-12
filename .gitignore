@@ -23,3 +23,7 @@ data/WEBODM
 *.txt
 models/*
 *.png
+lightning_logs
+lightning_logs/
+*.ckpt
+*.pth
