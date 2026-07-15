@@ -17,7 +17,6 @@ logs/*
 # data
 *.csv
 *.png
-*.sh
 *.json
 *.txt
 
