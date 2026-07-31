@@ -21,9 +21,15 @@ histories.
 
 ![Live (green) and standing-dead (red) crown detections on a drone tile in Princess Anne, MD (2025)](docs/Mb_predictions.png)
 
-![Live (green) and standing-dead (red) crown detections on a drone tile in Miflord, DE (2026)](docs/milford_neck_predictions.png)
+*Live crowns (green) and standing-dead snags (red) detected on a drone tile — Princess Anne, MD (2025).*
+
+![Live (green) and standing-dead (red) crown detections on a drone tile in Milford, DE (2026)](docs/milford_neck_predictions.png)
+
+*The same dual-model detection at Milford Neck, DE (2026).*
 
 ![Live (green) and standing-dead (red) crown detections with semantic segmentation masks in Nassawadox, VA (2019)](docs/segmentexample.png)
+
+*Detections with SAM crown-segmentation masks — Nassawadox, VA (2019).*
 
 ---
 
