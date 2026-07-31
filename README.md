@@ -19,17 +19,11 @@ histories.
 
 <!-- Add your bounding-box images to a docs/ folder and update the paths below. -->
 
-![Live (green) and standing-dead (red) crown detections on a drone tile](docs/Mb_predictions.png)
+![Live (green) and standing-dead (red) crown detections on a drone tile in Princess Anne, MD (2025)](docs/Mb_predictions.png)
 
-*Live crowns and standing‑dead snags detected on a single drone tile. Replace this
-image with your own by dropping a PNG at `docs/detections_example.png`.*
+![Live (green) and standing-dead (red) crown detections on a drone tile in Miflord, DE (2026)](docs/milford_neck_predictions.png)
 
-<!--
-Suggested images to add:
-  docs/detections_example.png   — a tile with live + dead boxes overlaid
-  docs/tracking_example.png     — the same tree matched across years
-  docs/crown_area_sam.png       — SAM crown polygons over the boxes
--->
+![Live (green) and standing-dead (red) crown detections with semantic segmentation masks in Nassawadox, VA (2019)](docs/segmentexample.png)
 
 ---
 
@@ -55,10 +49,9 @@ flowchart LR
    was trained on. Tiles are cut to fixed‑pixel patches.
 2. **Detect twice.** [`liveanddeadmodels.py`](Treedetect/liveanddeadmodels.py) runs a
    **LiveModel** and a **DeadModel** (two single‑class DeepForest detectors) over the
-   tile and merges their boxes.
+   tile and merges their boxes. This split was necessary because class imbalances limited recall on dead trees with a combined model. 
 3. **Confirm live/dead.** A **CropModel** classifier re‑examines each detected crown
-   and assigns a stable `Alive` / `Dead` label, resolving disagreements between the two
-   detectors.
+   and assigns a stable `Alive` / `Dead` label, resolving disagreements between the Alive and Dead detectors.
 4. **Georeference & measure.** [`coordref.py`](Treedetect/coordref.py) maps pixel boxes
    to real‑world coordinates; [`utils.py`](Treedetect/utils.py) attaches canopy height,
    elevation, distance‑to‑marsh, tidal index, salinity, and crown greenness to each tree.
@@ -73,7 +66,7 @@ flowchart LR
 ### Detection & models
 | Module | What it does |
 |---|---|
-| [`liveanddeadmodels.py`](Treedetect/liveanddeadmodels.py) | Core detection stack. `LiveModel` and `DeadModel` (DeepForest single‑class crown detectors), and `MortalityPrediction`, which runs both on a tile, merges boxes by IoU, and uses a `CropModel` to label each crown **Alive/Dead**. Handles training, tiled prediction, and evaluation. |
+| [`liveanddeadmodels.py`](Treedetect/liveanddeadmodels.py) | Core detection. `LiveModel` and `DeadModel` (DeepForest single‑class crown detectors), and `MortalityPrediction`, which runs both on a tile, merges boxes by IoU, and uses a `CropModel` to label each crown **Alive/Dead**. Handles training, tiled prediction, and evaluation. |
 | [`cropmodel.py`](Treedetect/cropmodel.py) | Builds, trains, and evaluates the **Alive/Dead crop classifier** (`CropModel`): creates train/val/test crop datasets from annotations and reports accuracy / confusion matrices. |
 | [`main.py`](Treedetect/main.py) | Command‑line entry point (`predict`, `train`, `bigtrain`, `test`, `maskarea`, `gfform`). |
 
