@@ -20,6 +20,10 @@ logs/*
 *.json
 *.txt
 
+# ...but DO keep README/docs images (override the *.png rule above)
+!docs/
+!docs/*.png
+
 # Other
 __pycache__
 .python-version
