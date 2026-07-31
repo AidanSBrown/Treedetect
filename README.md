@@ -1,10 +1,10 @@
 # Treedetect
 
-**Treedetect** turns raw overhead drone imagery of coastal forest into individual,
+**Treedetect** turns orthomosaic drone imagery of a coastal forest into individual,
 georeferenced, tracked trees — each labeled **alive** or **standing‑dead**, measured,
-and followed across years. It was built for the [Gedan Lab](https://gedanlab.com/)'s
-work on maritime‑forest mortality and the forest‑to‑marsh transition along the
-Mid‑Atlantic coast, but the detection stack is general.
+and tracked across years. It was built for the [Gedan Lab](https://gedanlab.com/)'s
+work on coastal tree mortality and the forest‑to‑marsh transition along the
+Mid‑Atlantic coast, but the detection stack can also be applied to other forests.
 
 The heart of the project is the [`Treedetect/`](Treedetect/) package: two DeepForest
 detectors (one tuned for living crowns, one for standing‑dead snags), a crop
@@ -16,8 +16,6 @@ histories.
 ---
 
 ## Example detections
-
-<!-- Add your bounding-box images to a docs/ folder and update the paths below. -->
 
 ![Live (green) and standing-dead (red) crown detections on a drone tile in Princess Anne, MD (2025)](docs/Mb_predictions.png)
 
@@ -95,7 +93,7 @@ flowchart LR
 ### Multi‑year tracking
 | Module | What it does |
 |---|---|
-| [`treetrack.py`](Treedetect/treetrack.py) | Matches individual trees across yearly detections (IoU + IoU‑min + KDTree anchor updating), converts wide → long, diagnoses tracking quality, and exports the per‑tree observation and **transition/event tables**. Includes the strict recruitment filter and crown‑gap dynamics. |
+| [`treetrack.py`](Treedetect/treetrack.py) | Matches individual trees across yearly detections (IoU + IoU‑min + KDTree anchor updating), converts wide → long, diagnoses tracking quality, and exports the per‑tree observation and **transition/event tables**. Includes a recruitment filter. |
 
 ### Evaluation, diagnostics & training helpers
 | Module | What it does |
@@ -106,10 +104,11 @@ flowchart LR
 | [`recruitment_review_pool.py`](Treedetect/recruitment_review_pool.py) | Builds a QGIS review pool for hand‑calibrating the recruitment filter against ground truth. |
 | [`change.py`](Treedetect/change.py) | One‑off Label‑Studio JSON export → DeepForest annotation CSV. |
 
-### Trained weights (`models/`)
-`livemodel*.pth` (live crown detectors) · `deadmodel*.pth` (standing‑dead detectors) ·
-`cropmodel.ckpt` (Alive/Dead classifier) · `sam_vit_h.pth` (Segment Anything) ·
-`2026_*` (latest re‑trained live/dead models).
+### Trained weights
+Hosted on **Hugging Face**, not in the repo (too large for git) — see
+[**Model weights**](#model-weights) for the download snippet. Two detector generations
+(`oldmodels/` for 2019–2025, `currentmodels/` for 2026) plus a shared `cropmodel`
+Alive/Dead classifier; Segment Anything is fetched separately.
 
 ---
 
@@ -126,6 +125,44 @@ poetry shell
 
 Key dependencies (see [`pyproject.toml`](pyproject.toml)): `deepforest`, `segment-anything`,
 `rasterio` / `rasterstats`, `geopandas`, `laspy`, `albumentations`, `statsmodels`.
+
+---
+
+## Model weights
+
+The trained weights are **not** in this repository (too large for git); they're hosted on
+**Hugging Face** at [`gedanlab/treedetect`](https://huggingface.co/aidansbrown/coastaltreemodels). Two detector **generations** are provided so results
+stay reproducible — **v1** (`oldmodels/`) was used on 2019–2025 imagery, **v2**
+(`currentmodels/`) on 2026 — with a shared crop classifier:
+
+```
+currentmodels/2026_livemodel.pth   # v2 live  (2026)
+currentmodels/2026_deadmodel.pth   # v2 dead  (2026)
+oldmodels/livemodel2.pth           # v1 live  (2019–2025)
+oldmodels/deadmodel9.pth           # v1 dead  (2019–2025)
+crop/cropmodel.ckpt                # Alive/Dead classifier (both)
+```
+
+Download with `huggingface_hub` (already a dependency); `hf_hub_download` returns a local
+path to each file that you hand straight to `MortalityPrediction`:
+
+```python
+from huggingface_hub import hf_hub_download
+from Treedetect.liveanddeadmodels import MortalityPrediction
+
+REPO = "aidansbrown/coastaltreemodels"        
+
+live = hf_hub_download(REPO, "currentmodels/2026_livemodel.pth")
+dead = hf_hub_download(REPO, "currentmodels/2026_deadmodel.pth")
+crop = hf_hub_download(REPO, "crop/cropmodel.ckpt")
+
+predictor = MortalityPrediction(livemodel=live, deadmodel=dead, cropmodel=crop)
+# swap in oldmodels/livemodel2.pth + oldmodels/deadmodel9.pth to reproduce 2019–2025 results
+```
+
+Segment Anything (`sam_vit_h.pth`, for optional crown-area masks) is **not** hosted here —
+get the official checkpoint from the
+[SAM repository](https://github.com/facebookresearch/segment-anything).
 
 ---
 

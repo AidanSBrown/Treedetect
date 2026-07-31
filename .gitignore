@@ -33,6 +33,7 @@ WebODM
 data/WEBODM
 .DS_Store
 .yaml
+docs/hf_model_card.md
 
 
 
