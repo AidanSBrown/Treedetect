@@ -131,8 +131,8 @@ Key dependencies (see [`pyproject.toml`](pyproject.toml)): `deepforest`, `segmen
 ## Model weights
 
 The trained weights are **not** in this repository (too large for git); they're hosted on
-**Hugging Face** at [`gedanlab/treedetect`](https://huggingface.co/aidansbrown/coastaltreemodels). Two detector **generations** are provided so results
-stay reproducible — **v1** (`oldmodels/`) was used on 2019–2025 imagery, **v2**
+**Hugging Face** at [`aidansbrown/coastaltreemodels`](https://huggingface.co/aidansbrown/coastaltreemodels). Two detector **generations** are provided so results
+are reproducible — **v1** (`oldmodels/`) was used on 2019–2025 imagery, **v2**
 (`currentmodels/`) on 2026 — with a shared crop classifier:
 
 ```
