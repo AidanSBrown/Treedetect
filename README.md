@@ -234,4 +234,21 @@ site_id, out_path, n = process_site("pc", site_files["pc"], output_dir="tracked/
 
 The tracked transition tables feed the ecotone / sea‑level‑rise modeling in
 [`analysis/`](analysis/) — mortality and fall rates, shrub‑recruitment dynamics, and
-forest‑to‑marsh Markov projections. That work is documented separately.
+forest‑to‑marsh Markov projections.
+
+### Reproducible notebooks
+
+The whole chain — **tile → predictions → tracked data → Markov model → figures** — is captured as
+three runnable, documented Jupyter notebooks in [`analysis/final/code/`](analysis/final/code/), each
+writing into the self‑contained [`analysis/final/`](analysis/final/) folder so the paper's results
+reproduce end‑to‑end:
+
+| Notebook | Does | Reads → Writes |
+|---|---|---|
+| [`tile_to_predictions.ipynb`](analysis/final/code/tile_to_predictions.ipynb) | The **detection** half: one orthomosaic tile → labeled, measured, georeferenced crowns. Detection steps use the real `MortalityPrediction` API (gated behind `RUN_DETECTION`, needs the HF weights); the **elevation + tidal‑index** step runs live on a site DEM. | drone tile → `{site}_{year}_full.csv` |
+| [`datageneration.ipynb`](analysis/final/code/datageneration.ipynb) | The **data pipeline**: cross‑year tracking (`treetrack.py`, gated `RUN_TRACKING`), the Milford Neck DEM‑gap elevation recovery, the survival panel + standing composition, and the **community‑rate Markov model** (GEE mortality, φ(Z\*) fall, canopy‑opening recruitment — with an in‑depth recruitment section). | `all_predictions_all_years.csv` / `*_tracked_trees.csv` → `combined_transitions_data.csv`, `analysis_modeling_panel.csv`, `markov_community_table.csv`, `markov_transition_matrix.csv`, `markov_rate_gee_coefficients.csv` |
+| [`figuregeneration.ipynb`](analysis/final/code/figuregeneration.ipynb) | The **paper figures**, from the tables above (composition, hold‑out validation, Markov diagram + grid, shrub‑density drivers, rate ramps). Figures are saved and shown inline. | the CSVs above → `analysis/final/figures/*.png` |
+
+The generated tables reproduce the working analysis outputs exactly (verified to numerical precision).
+`analysis/final/data/` also archives `all_predictions_all_years.csv` — the truly‑raw, all‑sites,
+all‑years detection table — as the provenance root.
