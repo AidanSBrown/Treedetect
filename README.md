@@ -6,7 +6,7 @@ and tracked across years. It was built for the [Gedan Lab](https://gedanlab.com/
 work on coastal tree mortality and the forest‑to‑marsh transition along the
 Mid‑Atlantic coast, but the detection stack can also be applied to other forests.
 
-The heart of the project is the [`Treedetect/`](Treedetect/) package: two DeepForest
+The heart of the project is the [`Treedetect`](src/Treedetect/) package: two DeepForest
 detectors (one tuned for living crowns, one for standing‑dead snags), a crop
 classifier that confirms each detection's live/dead state, a per‑tree attribute
 extractor (elevation, canopy height, distance‑to‑marsh, salinity, crown area, canopy
@@ -35,7 +35,7 @@ histories.
 
 ```mermaid
 flowchart LR
-    A[Drone orthomosaic<br/>GeoTIFF] --> B[GSD normalization<br/>+ tiling<br/>gsd_tools / utils]
+    A[Drone orthomosaic<br/>GeoTIFF] --> B[Patch tiling<br/>fixed 50 m extent<br/>utils]
     B --> C[LiveModel<br/>DeepForest]
     B --> D[DeadModel<br/>DeepForest]
     C --> E[Merge boxes<br/>by IoU]
@@ -47,62 +47,58 @@ flowchart LR
     I --> J[Transition / panel data<br/>→ downstream ecology analysis]
 ```
 
-1. **Standardize the imagery.** [`gsd_tools.py`](Treedetect/gsd_tools.py) resamples every
-   raster to a fixed **ground sample distance** and applies one global percentile
-   stretch, so crowns always reach the detector at the pixel scale and radiometry it
-   was trained on. Tiles are cut to fixed‑pixel patches.
-2. **Detect twice.** [`liveanddeadmodels.py`](Treedetect/liveanddeadmodels.py) runs a
+1. **Tile the imagery.** [`utils.py`](src/Treedetect/utils.py)'s `patch_size_from_raster` /
+   `split_raster_into_patches` read each raster's GSD and cut patches at a fixed **50 m
+   real‑world extent** (`ceil(50 / gsd)` px), so crowns reach the detector at a consistent
+   scale — no resampling of the source raster.
+2. **Detect twice.** [`liveanddeadmodels.py`](src/Treedetect/liveanddeadmodels.py) runs a
    **LiveModel** and a **DeadModel** (two single‑class DeepForest detectors) over the
    tile and merges their boxes. This split was necessary because class imbalances limited recall on dead trees with a combined model. 
 3. **Confirm live/dead.** A **CropModel** classifier re‑examines each detected crown
    and assigns a stable `Alive` / `Dead` label, resolving disagreements between the Alive and Dead detectors.
-4. **Georeference & measure.** [`coordref.py`](Treedetect/coordref.py) maps pixel boxes
-   to real‑world coordinates; [`utils.py`](Treedetect/utils.py) attaches canopy height,
+4. **Georeference & measure.** [`coordref.py`](src/Treedetect/coordref.py) maps pixel boxes
+   to real‑world coordinates; [`utils.py`](src/Treedetect/utils.py) attaches canopy height,
    elevation, distance‑to‑marsh, tidal index, salinity, and crown greenness to each tree.
-5. **Track through time.** [`treetrack.py`](Treedetect/treetrack.py) matches the same
+5. **Track through time.** [`treetrack.py`](src/Treedetect/treetrack.py) matches the same
    individual across yearly surveys and emits per‑tree life histories and the
    alive→dead→fallen transition tables that feed the ecological modeling.
 
 ---
 
-## The `Treedetect/` package
+## The `Treedetect` package
 
 ### Detection & models
 | Module | What it does |
 |---|---|
-| [`liveanddeadmodels.py`](Treedetect/liveanddeadmodels.py) | Core detection. `LiveModel` and `DeadModel` (DeepForest single‑class crown detectors), and `MortalityPrediction`, which runs both on a tile, merges boxes by IoU, and uses a `CropModel` to label each crown **Alive/Dead**. Handles training, tiled prediction, and evaluation. |
-| [`cropmodel.py`](Treedetect/cropmodel.py) | Builds, trains, and evaluates the **Alive/Dead crop classifier** (`CropModel`): creates train/val/test crop datasets from annotations and reports accuracy / confusion matrices. |
-| [`main.py`](Treedetect/main.py) | Command‑line entry point (`predict`, `train`, `bigtrain`, `test`, `maskarea`, `gfform`). |
+| [`liveanddeadmodels.py`](src/Treedetect/liveanddeadmodels.py) | Core detection. `LiveModel` and `DeadModel` (DeepForest single‑class crown detectors), and `MortalityPrediction`, which runs both on a tile, merges boxes by IoU, and uses a `CropModel` to label each crown **Alive/Dead**. Handles training, tiled prediction, and evaluation. |
+| [`cropmodel.py`](src/Treedetect/cropmodel.py) | Builds, trains, and evaluates the **Alive/Dead crop classifier** (`CropModel`): creates train/val/test crop datasets from annotations and reports accuracy / confusion matrices. |
+| [`main.py`](src/Treedetect/main.py) | Command‑line entry point, exposed as the `treedetect` console script (`predict`, `train`, `bigtrain`, `test`, `maskarea`, `gfform`). |
 
 ### Imagery preprocessing & georeferencing
 | Module | What it does |
 |---|---|
-| [`gsd_tools.py`](Treedetect/gsd_tools.py) | **GSD normalization** (production patching): resample rasters to a fixed GSD, cut fixed‑pixel patches, apply a single global stretch. Also rescales *existing* annotation sets to a target GSD so scale can be tested without re‑annotating. |
-| [`utils.py`](Treedetect/utils.py) | Workhorse utilities: raster tiling, Label‑Studio JSON → DeepForest CSV, CSV ↔ shapefile, alpha‑band handling, marsh/zone spatial filters, train/val splitting — **and** the per‑tree attribute pipeline below. |
-| [`coordref.py`](Treedetect/coordref.py) | Georeferencing: pixel bounding boxes ↔ geographic coordinates, image bounds/size, and CRS transforms. |
+| [`utils.py`](src/Treedetect/utils.py) | Workhorse utilities: **raster tiling at a fixed 50 m real‑world patch extent** (`patch_size_from_raster` / `split_raster_into_patches`, `ceil(50 / gsd)` px — no resampling), Label‑Studio JSON → DeepForest CSV, CSV ↔ shapefile, alpha‑band handling, marsh/zone spatial filters, train/val splitting — **and** the per‑tree attribute pipeline below. |
+| [`coordref.py`](src/Treedetect/coordref.py) | Georeferencing: pixel bounding boxes ↔ geographic coordinates, image bounds/size, and CRS transforms. |
 
 ### Per‑tree attribute extraction
 | Module | What it does |
 |---|---|
-| [`utils.py`](Treedetect/utils.py) `preprocess()` | Chains the attribute extractors it's given rasters for — `getelevation` (DEM), `height_from_chm` (canopy height from CHM/DSM), `marsh_distance`, `add_fcc` (canopy condition) — then always adds `classify_shrub` (height → shrub vs. tree) and `z_elevation` (tidal index). Salinity is attached separately via `get_salinity` (interpolated raster). |
-| [`fcc.py`](Treedetect/fcc.py) | **Forest canopy condition**: a synthetic‑greenness (VDVI/NDVI‑style) index per crown, calibrated to alive trees on the tile, to grade canopy health. |
-| [`SAM.py`](Treedetect/SAM.py) | **Segment Anything** crown delineation — turns each box into a crown polygon and computes real‑world **crown area**. |
-| [`segmentarea.py`](Treedetect/segmentarea.py) | Crown‑area entry point and a blind, stratified sampling workspace for QGIS ground‑truthing. |
-| [`sameval.py`](Treedetect/sameval.py) | Validates SAM crown areas against ground‑truth shapefiles (area regression + spatial‑overlap metrics). |
+| [`utils.py`](src/Treedetect/utils.py) `preprocess()` | Chains the attribute extractors it's given rasters for — `getelevation` (DEM), `height_from_chm` (canopy height from CHM/DSM), `marsh_distance`, `add_fcc` (canopy condition) — then always adds `classify_shrub` (height → shrub vs. tree) and `z_elevation` (tidal index). Salinity is attached separately via `get_salinity` (interpolated raster). |
+| [`fcc.py`](src/Treedetect/fcc.py) | **Forest canopy condition**: a synthetic‑greenness (VDVI/NDVI‑style) index per crown, calibrated to alive trees on the tile, to grade canopy health. |
+| [`SAM.py`](src/Treedetect/SAM.py) | **Segment Anything** crown delineation — turns each box into a crown polygon and computes real‑world **crown area**. |
 
 ### Multi‑year tracking
 | Module | What it does |
 |---|---|
-| [`treetrack.py`](Treedetect/treetrack.py) | Matches individual trees across yearly detections (IoU + IoU‑min + KDTree anchor updating), converts wide → long, diagnoses tracking quality, and exports the per‑tree observation and **transition/event tables**. Includes a recruitment filter. |
+| [`treetrack.py`](src/Treedetect/treetrack.py) | Matches individual trees across yearly detections (IoU + IoU‑min + KDTree anchor updating), converts wide → long, diagnoses tracking quality, and exports the per‑tree observation and **transition/event tables**. Includes a recruitment filter. |
 
 ### Evaluation, diagnostics & training helpers
 | Module | What it does |
 |---|---|
-| [`diagnose_detector.py`](Treedetect/diagnose_detector.py) | Diagnoses *why* a detector scores differently across datasets — score histograms, precision/recall vs. threshold, and pixel‑intensity/size fingerprints. |
-| [`evaluate_sweep.py`](Treedetect/evaluate_sweep.py) | Evaluates a directory of swept model checkpoints and tabulates recall/precision. |
-| [`generate_splits.py`](Treedetect/generate_splits.py) | Generates repeatable random train/val splits (by image) for sweeps. |
-| [`recruitment_review_pool.py`](Treedetect/recruitment_review_pool.py) | Builds a QGIS review pool for hand‑calibrating the recruitment filter against ground truth. |
-| [`change.py`](Treedetect/change.py) | One‑off Label‑Studio JSON export → DeepForest annotation CSV. |
+| [`evaluate_sweep.py`](src/Treedetect/evaluate_sweep.py) | Evaluates a directory of swept model checkpoints and tabulates recall/precision. |
+| [`generate_splits.py`](src/Treedetect/generate_splits.py) | Generates repeatable random train/val splits (by image) for sweeps. |
+| [`recruitment_review_pool.py`](src/Treedetect/recruitment_review_pool.py) | Builds a QGIS review pool for hand‑calibrating the recruitment filter against ground truth. |
+| [`change.py`](src/Treedetect/change.py) | One‑off Label‑Studio JSON export → DeepForest annotation CSV. |
 
 ### Trained weights
 Hosted on **Hugging Face**, not in the repo (too large for git) — see
@@ -183,21 +179,21 @@ get the official checkpoint from the
 
 ```bash
 # See all commands
-python Treedetect/main.py -h
+uv run treedetect -h
 
 # Detect trees on a tile → boxes as CSV (or an overlay image)
-python Treedetect/main.py predict --image_path path/to/tile.tif --return_plot dataframe
-python Treedetect/main.py predict --image_path path/to/tile.tif --return_plot image
+uv run treedetect predict --image_path path/to/tile.tif --return_plot dataframe
+uv run treedetect predict --image_path path/to/tile.tif --return_plot image
 
 # Train a detector (live or dead)
-python Treedetect/main.py train --modeltype live \
+uv run treedetect train --modeltype live \
     --csv_file train.csv --val_file val.csv --max_epochs 20 --batch_size 32
 
-python Treedetect/main.py train --modeltype dead \
+uv run treedetect train --modeltype dead \
     --csv_file train_dead.csv --val_file val_dead.csv
 
 # Compute crown areas (SAM) for a CSV of boxes
-python Treedetect/main.py maskarea --image_path tile.tif --csv_path boxes.csv
+uv run treedetect maskarea --image_path tile.tif --csv_path boxes.csv
 ```
 
 ### Python API — full dual‑model + classifier prediction
@@ -250,27 +246,27 @@ forest‑to‑marsh Markov projections.
 ### Reproducible notebooks
 
 The whole chain — **tile → predictions → tracked data → Markov model → figures** — is captured as
-three runnable, documented Jupyter notebooks in [`analysis/final/code/`](analysis/final/code/), each
-writing into the self‑contained [`analysis/final/`](analysis/final/) folder so the paper's results
+three runnable, documented Jupyter notebooks in [`workflow/code/`](workflow/code/), each
+writing into the self‑contained [`workflow/`](workflow/) folder so the paper's results
 reproduce end‑to‑end:
 
 | Notebook | Does | Reads → Writes |
 |---|---|---|
-| [`tile_to_predictions.ipynb`](analysis/final/code/tile_to_predictions.ipynb) | The **detection** half: one orthomosaic tile → labeled, measured, georeferenced crowns. The `MortalityPrediction` detection API is shown as documentation (needs the HF weights); every executed cell reads the archived predictions, and the **elevation + tidal‑index** step is recomputed live from a site DEM. Runs top‑to‑bottom with no weights. | drone tile → `{site}_{year}_full.csv` |
-| [`datageneration.ipynb`](analysis/final/code/datageneration.ipynb) | The **data pipeline**: cross‑year tracking (`treetrack.py`, gated `RUN_TRACKING`), the Milford Neck DEM‑gap elevation recovery, the survival panel + standing composition, and the **community‑rate Markov model** (GEE mortality, φ(Z\*) fall, canopy‑opening recruitment — with an in‑depth recruitment section). | `all_predictions_all_years.csv` / `*_tracked_trees.csv` → `combined_transitions_data.csv`, `analysis_modeling_panel.csv`, `markov_community_table.csv`, `markov_transition_matrix.csv`, `markov_rate_gee_coefficients.csv` |
-| [`figuregeneration.ipynb`](analysis/final/code/figuregeneration.ipynb) | The **paper figures**, from the tables above (composition, hold‑out validation, Markov diagram + grid, shrub‑density drivers, rate ramps). Figures are saved and shown inline. | the CSVs above → `analysis/final/figures/*.png` |
+| [`tile_to_predictions.ipynb`](workflow/code/tile_to_predictions.ipynb) | The **detection** half: one orthomosaic tile → labeled, measured, georeferenced crowns. The `MortalityPrediction` detection API is shown as documentation (needs the HF weights); every executed cell reads the archived predictions, and the **elevation + tidal‑index** step is recomputed live from a site DEM. Runs top‑to‑bottom with no weights. | drone tile → `{site}_{year}_full.csv` |
+| [`datageneration.ipynb`](workflow/code/datageneration.ipynb) | The **data pipeline**: cross‑year tracking (`treetrack.py`, gated `RUN_TRACKING`), the Milford Neck DEM‑gap elevation recovery, the survival panel + standing composition, and the **community‑rate Markov model** (GEE mortality, φ(Z\*) fall, canopy‑opening recruitment — with an in‑depth recruitment section). | `all_predictions_all_years.csv` / `*_tracked_trees.csv` → `combined_transitions_data.csv`, `analysis_modeling_panel.csv`, `markov_community_table.csv`, `markov_transition_matrix.csv`, `markov_rate_gee_coefficients.csv` |
+| [`figuregeneration.ipynb`](workflow/code/figuregeneration.ipynb) | The **paper figures**, from the tables above (composition, hold‑out validation, Markov diagram + grid, shrub‑density drivers, rate ramps). Figures are saved and shown inline. | the CSVs above → `workflow/figures/*.png` |
 
 The generated tables reproduce the working analysis outputs exactly (verified to numerical precision).
-`analysis/final/data/` also archives `all_predictions_all_years.csv` — the truly‑raw, all‑sites,
+`workflow/data/` also archives `all_predictions_all_years.csv` — the truly‑raw, all‑sites,
 all‑years detection table — as the provenance root.
 
-**Zero‑setup script versions.** [`analysis/final/code/raw_files/`](analysis/final/code/raw_files/)
+**Zero‑setup script versions.** [`workflow/code/raw_files/`](workflow/code/raw_files/)
 holds **PEP 723** (inline‑dependency) copies of all three notebooks — `tile_to_predictions.py`,
 `datageneration.py`, `figuregeneration.py`. Each declares its own dependencies in a header comment, so
 with [uv](https://docs.astral.sh/uv/) installed you can run any of them with no venv and no install:
 
 ```bash
-uv run analysis/final/code/raw_files/figuregeneration.py   # builds an ephemeral env, runs, done
+uv run workflow/code/raw_files/figuregeneration.py   # builds an ephemeral env, runs, done
 ```
 
 Same code as the notebooks (magics stripped, markdown kept as comments); handy for CI or a quick rerun.

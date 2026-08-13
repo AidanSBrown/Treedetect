@@ -23,6 +23,9 @@ dependencies = [
     "transformers>=5.13.0,<6",
 ]
 
+[project.scripts]
+treedetect = "Treedetect.main:main"
+
 [dependency-groups]
 dev = ["ipykernel>=7.3.0,<8"]
 
@@ -31,8 +34,8 @@ default-groups = "all"
 
 [tool.uv.build-backend]
 module-name = ["Treedetect"]
-module-root = ""
-namespace = true
+module-root = "src"
+namespace = false
 
 [build-system]
 requires = ["uv_build>=0.12.3,<0.13.0"]
