@@ -114,13 +114,24 @@ Alive/Dead classifier; Segment Anything is fetched separately.
 
 ## Installation
 
-Requires **Python 3.12** and [Poetry](https://python-poetry.org/).
+Uses [uv](https://docs.astral.sh/uv/) for dependency management. Python **3.12** is pinned in
+[`pyproject.toml`](pyproject.toml); uv fetches a matching interpreter automatically if you don't have one.
 
 ```bash
+# install uv once — https://docs.astral.sh/uv/getting-started/installation/
+#   curl -LsSf https://astral.sh/uv/install.sh | sh      # or:  brew install uv
+
 git clone <this-repo>
 cd Treedetect
-poetry install
-poetry shell
+uv sync                       # builds .venv from uv.lock — exact, reproducible
+```
+
+Run anything inside the project env with `uv run` (no manual activation needed):
+
+```bash
+uv run python -c "import deepforest, rasterio, geopandas; print('env ok')"
+uv run python your_script.py
+# or activate the env directly:  source .venv/bin/activate
 ```
 
 Key dependencies (see [`pyproject.toml`](pyproject.toml)): `deepforest`, `segment-anything`,
@@ -245,10 +256,21 @@ reproduce end‑to‑end:
 
 | Notebook | Does | Reads → Writes |
 |---|---|---|
-| [`tile_to_predictions.ipynb`](analysis/final/code/tile_to_predictions.ipynb) | The **detection** half: one orthomosaic tile → labeled, measured, georeferenced crowns. Detection steps use the real `MortalityPrediction` API (gated behind `RUN_DETECTION`, needs the HF weights); the **elevation + tidal‑index** step runs live on a site DEM. | drone tile → `{site}_{year}_full.csv` |
+| [`tile_to_predictions.ipynb`](analysis/final/code/tile_to_predictions.ipynb) | The **detection** half: one orthomosaic tile → labeled, measured, georeferenced crowns. The `MortalityPrediction` detection API is shown as documentation (needs the HF weights); every executed cell reads the archived predictions, and the **elevation + tidal‑index** step is recomputed live from a site DEM. Runs top‑to‑bottom with no weights. | drone tile → `{site}_{year}_full.csv` |
 | [`datageneration.ipynb`](analysis/final/code/datageneration.ipynb) | The **data pipeline**: cross‑year tracking (`treetrack.py`, gated `RUN_TRACKING`), the Milford Neck DEM‑gap elevation recovery, the survival panel + standing composition, and the **community‑rate Markov model** (GEE mortality, φ(Z\*) fall, canopy‑opening recruitment — with an in‑depth recruitment section). | `all_predictions_all_years.csv` / `*_tracked_trees.csv` → `combined_transitions_data.csv`, `analysis_modeling_panel.csv`, `markov_community_table.csv`, `markov_transition_matrix.csv`, `markov_rate_gee_coefficients.csv` |
 | [`figuregeneration.ipynb`](analysis/final/code/figuregeneration.ipynb) | The **paper figures**, from the tables above (composition, hold‑out validation, Markov diagram + grid, shrub‑density drivers, rate ramps). Figures are saved and shown inline. | the CSVs above → `analysis/final/figures/*.png` |
 
 The generated tables reproduce the working analysis outputs exactly (verified to numerical precision).
 `analysis/final/data/` also archives `all_predictions_all_years.csv` — the truly‑raw, all‑sites,
 all‑years detection table — as the provenance root.
+
+**Zero‑setup script versions.** [`analysis/final/code/raw_files/`](analysis/final/code/raw_files/)
+holds **PEP 723** (inline‑dependency) copies of all three notebooks — `tile_to_predictions.py`,
+`datageneration.py`, `figuregeneration.py`. Each declares its own dependencies in a header comment, so
+with [uv](https://docs.astral.sh/uv/) installed you can run any of them with no venv and no install:
+
+```bash
+uv run analysis/final/code/raw_files/figuregeneration.py   # builds an ephemeral env, runs, done
+```
+
+Same code as the notebooks (magics stripped, markdown kept as comments); handy for CI or a quick rerun.
