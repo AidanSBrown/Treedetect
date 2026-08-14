@@ -1,315 +1,213 @@
-import argparse
-# from Treedetect.oldcode.classes import InputTraining as training
-from . import liveanddeadmodels as mort
-from PIL import Image
-import os
+"""
+Treedetect command-line interface.
 
-# importing deepforest main like usual conflicts with main function
+Five tasks, each a subcommand (heavy deps are imported lazily inside each handler,
+so `treedetect -h` stays fast):
+
+  predict   tile  -> labeled crown-boxes CSV (+ optional annotated image)
+  train     annotations -> a trained live/dead detector (.pth)
+  sam       predictions CSV + tile -> per-crown area CSV + crown-mask shapefile
+  track     per-year prediction CSVs -> per-tree tracks / transition tables
+  evaluate  a detector's box recall / precision against test annotations
+
+Run `treedetect <command> -h` for the arguments of each.
+"""
+import argparse
+import os
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[2]          # repo root (src/Treedetect/main.py -> ../../)
+DEFAULT_SAM = str(REPO_ROOT / "models" / "sam_vit_h.pth")
+
+# Detector + crop-classifier weights on Hugging Face (used when paths aren't given to `predict`)
+HF_REPO = "aidansbrown/coastaltreemodels"
+HF_FILES = {"live": "currentmodels/2026_livemodel.pth",
+            "dead": "currentmodels/2026_deadmodel.pth",
+            "crop": "crop/cropmodel.ckpt"}
+
+
+def _resolve_weight(kind, path):
+    """Return an explicit weight path, or download that generation from Hugging Face."""
+    if path:
+        return path
+    from huggingface_hub import hf_hub_download
+    print(f"[weights] {kind}: none given -> downloading {HF_REPO}/{HF_FILES[kind]}")
+    return hf_hub_download(HF_REPO, HF_FILES[kind])
+
+
+# --------------------------------------------------------------------------- #
+# Command handlers
+# --------------------------------------------------------------------------- #
+def cmd_predict(args):
+    """Tile -> labeled crown boxes. Weights default to the 2026 models on Hugging Face."""
+    from PIL import Image
+    from . import liveanddeadmodels as mort
+
+    predictor = mort.MortalityPrediction(
+        livemodel=_resolve_weight("live", args.livemodel),
+        deadmodel=_resolve_weight("dead", args.deadmodel),
+        cropmodel=_resolve_weight("crop", args.cropmodel),
+        workers=args.workers)
+
+    stem = os.path.splitext(args.image_path)[0]
+    out_csv = args.output or f"{stem}_predictions.csv"
+
+    if args.plot:
+        figure = predictor.predict(tile_path=args.image_path, return_imageplot=True, andsave=out_csv)
+        out_png = f"{stem}_predictions.png"
+        Image.fromarray(figure).save(out_png)
+        print(f"annotated image -> {out_png}\npredictions      -> {out_csv}")
+    else:
+        df = predictor.predict(tile_path=args.image_path, return_imageplot=False)
+        df.to_csv(out_csv, index=False)
+        print(f"{len(df)} crowns -> {out_csv}")
+
+
+def cmd_train(args):
+    """Train a live or dead DeepForest detector from annotation CSVs -> .pth in <output_dir>/models."""
+    from . import liveanddeadmodels as mort
+
+    if args.modeltype == "live":
+        Model, defaults = mort.LiveModel, dict(batch=32, epochs=20, name="livemodel", patience=5)
+    else:
+        Model, defaults = mort.DeadModel, dict(batch=16, epochs=50, name="deadmodel", patience=20)
+
+    batch    = args.batch_size if args.batch_size is not None else defaults["batch"]
+    epochs   = args.max_epochs if args.max_epochs is not None else defaults["epochs"]
+    run_name = args.run_name   if args.run_name   is not None else defaults["name"]
+    patience = args.patience   if args.patience   is not None else defaults["patience"]
+
+    model = Model(model=args.model, workers=args.workers) if args.model else Model(workers=args.workers)
+
+    kwargs = dict(csv_annotations=args.csv_file, validation_path=args.val_file,
+                  max_epochs=epochs, run_name=run_name, output_dir=args.output_dir,
+                  patience=patience, trainingparameters={"batch_size": batch, "epochs": epochs})
+    if args.modeltype == "dead":
+        kwargs["train_score_thresh"] = args.train_score_thresh
+
+    best = model.train(**kwargs)
+    print(f"training done. best checkpoint: {best}\nweights in: {os.path.join(args.output_dir, 'models')}")
+
+
+def cmd_sam(args):
+    """Predictions CSV + tile -> per-crown area (writes <csv>_crown_areas_val.csv) + crown-mask shapefile."""
+    from . import SAM
+
+    shp = args.shapefile_outpath or f"{os.path.splitext(args.csv_path)[0]}_crowns.shp"
+    df = SAM.process_sam1_crowns_chipped(
+        csv_path=args.csv_path, image_path=args.image_path, shapefile_outpath=shp,
+        model_path=args.model_path, model_type=args.model_type,
+        context_buffer_meters=args.context_buffer)
+    n = int(df["crown_area_sqm"].notna().sum())
+    print(f"crown areas for {n} crowns "
+          f"(mean {df['crown_area_sqm'].mean():.2f} m^2)\n"
+          f"  areas CSV -> {args.csv_path.replace('.csv', '_crown_areas_val.csv')}\n"
+          f"  shapefile -> {shp}")
+
+
+def cmd_track(args):
+    """Track trees across per-year '{site}_YYYY_full.csv' files -> {site}_tracked_trees.csv."""
+    from . import treetrack
+
+    kw = {"pattern": args.pattern} if args.pattern else {}
+    site_files = treetrack.discover_site_files(args.base_dir, **kw)
+    if not site_files:
+        print(f"no '{{id}}_YYYY_full.csv' files found under {args.base_dir}")
+        return
+    out_dir = args.output_dir or args.base_dir
+    os.makedirs(out_dir, exist_ok=True)
+
+    sites = [args.site] if args.site else sorted(site_files)
+    for s in sites:
+        if s not in site_files:
+            print(f"site '{s}' not found (discovered: {', '.join(sorted(site_files))})")
+            continue
+        site_id, out_path, n = treetrack.process_site(s, site_files[s], out_dir)
+        print(f"{site_id}: {n} tracked rows -> {out_path}")
+
+
+def cmd_evaluate(args):
+    """Box recall / precision of a live or dead detector against one or more test annotation CSVs."""
+    from . import liveanddeadmodels as mort
+
+    Model = mort.LiveModel if args.modeltype == "live" else mort.DeadModel
+    model = Model(model=args.model, workers=0)
+    results = model.evaluate(testfile_list=args.testfile, iou_threshold=args.iou)
+    print("evaluation:", results)
+
+
+# --------------------------------------------------------------------------- #
+# Parser
+# --------------------------------------------------------------------------- #
+def build_parser():
+    p = argparse.ArgumentParser(prog="treedetect", description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="command", title="commands")
+
+    # predict -----------------------------------------------------------------
+    pr = sub.add_parser("predict", help="tile -> labeled crown-boxes CSV (+ optional image)")
+    pr.add_argument("--image_path", required=True, help="path to the orthomosaic tile (.tif)")
+    pr.add_argument("--output", help="output CSV path (default: <tile>_predictions.csv)")
+    pr.add_argument("--livemodel", help="live detector .pth (default: download 2026 from HF)")
+    pr.add_argument("--deadmodel", help="dead detector .pth (default: download 2026 from HF)")
+    pr.add_argument("--cropmodel", help="Alive/Dead crop classifier .ckpt (default: download from HF)")
+    pr.add_argument("--plot", action="store_true", help="also save an annotated image of the predictions")
+    pr.add_argument("--workers", type=int, default=0, help="CPU dataloader workers (default 0)")
+    pr.set_defaults(func=cmd_predict)
+
+    # train -------------------------------------------------------------------
+    tr = sub.add_parser("train", help="train a live/dead detector -> .pth")
+    tr.add_argument("--modeltype", choices=["live", "dead"], default="live")
+    tr.add_argument("--csv_file", required=True, help="training annotations CSV")
+    tr.add_argument("--val_file", help="validation annotations CSV (needed for best-checkpoint saving)")
+    tr.add_argument("--model", help="existing .pth to continue training from (else DeepForest release)")
+    tr.add_argument("--workers", type=int, default=0, help="CPU dataloader workers (match SLURM --cpus-per-task)")
+    tr.add_argument("--batch_size", type=int, default=None, help="default 32 live / 16 dead")
+    tr.add_argument("--max_epochs", type=int, default=None, help="default 20 live / 50 dead (early-stops on map_50)")
+    tr.add_argument("--patience", type=int, default=None, help="early-stopping patience (default 5 live / 20 dead)")
+    tr.add_argument("--run_name", default=None, help="unique run name for checkpoint/log files")
+    tr.add_argument("--output_dir", default=".", help="root for the models/ and logs/ this run writes")
+    tr.add_argument("--train_score_thresh", type=float, default=0.1, help="dead only: training score_thresh")
+    tr.set_defaults(func=cmd_train)
+
+    # sam ---------------------------------------------------------------------
+    sa = sub.add_parser("sam", help="predictions CSV + tile -> crown areas + mask shapefile")
+    sa.add_argument("--csv_path", required=True, help="predictions CSV (xmin/ymin/xmax/ymax boxes)")
+    sa.add_argument("--image_path", required=True, help="orthomosaic tile the boxes came from")
+    sa.add_argument("--model_path", default=DEFAULT_SAM, help=f"SAM checkpoint (default: {DEFAULT_SAM})")
+    sa.add_argument("--model_type", default="vit_h", help="SAM architecture (default vit_h)")
+    sa.add_argument("--shapefile_outpath", help="crown-mask shapefile out (default: <csv>_crowns.shp)")
+    sa.add_argument("--context_buffer", type=float, default=2.0, help="metres of context around each box (default 2.0)")
+    sa.set_defaults(func=cmd_sam)
+
+    # track -------------------------------------------------------------------
+    tk = sub.add_parser("track", help="per-year prediction CSVs -> per-tree tracks")
+    tk.add_argument("--base_dir", required=True,
+                    help="dir of '{site}_YYYY.csv' detection files (flat or in per-site subfolders; '_full' optional)")
+    tk.add_argument("--site", help="track only this site id (default: every site discovered)")
+    tk.add_argument("--output_dir", help="where to write {site}_tracked_trees.csv (default: --base_dir)")
+    tk.add_argument("--pattern", help="advanced: custom filename regex with named groups 'site' and 'year'")
+    tk.set_defaults(func=cmd_track)
+
+    # evaluate ----------------------------------------------------------------
+    ev = sub.add_parser("evaluate", help="box recall/precision of a detector vs test annotations")
+    ev.add_argument("--modeltype", choices=["live", "dead"], default="live")
+    ev.add_argument("--model", required=True, help="detector .pth to evaluate")
+    ev.add_argument("--testfile", nargs="+", required=True, help="one or more ground-truth annotation CSVs")
+    ev.add_argument("--iou", type=float, default=0.4, help="IoU threshold for a match (default 0.4)")
+    ev.set_defaults(func=cmd_evaluate)
+
+    return p
 
 
 def main():
-
-    parser = argparse.ArgumentParser(
-        description="Command-line tool for Treedetect package")
-
-    subparsers = parser.add_subparsers(dest="command",
-                                       title="Commands",
-                                       description="Available Commands")
-
-    # Subparser for the mask area fn
-    mask_parser = subparsers.add_parser(
-        "maskarea", help="Append mask area of a tree to df")
-    mask_parser.add_argument(
-        "--image_path",
-        type=str,
-        required=True,
-        help="Specify the path to the image file to calculate mask areas from. Required.")
-    mask_parser.add_argument(
-        "--model_path",
-        type=str,
-        help="Specify the path to the SAM model to use for mask area calculation")
-    mask_parser.add_argument("--shapefile_outpath",
-                             type=str,
-                             required=False,
-                             help="Specify the path to save the shapefile of the mask. If not provided, will not save.")
-    mask_parser.add_argument(
-        "--csv_path",
-        type=str,
-        required=True,
-        help="Specify the path to the CSV file containing bounding boxes to calculate mask areas")
-    mask_parser.add_argument(
-        "--real_area",
-        required=False,
-        help="If set, calculate real-world area (requires image_path to be specified) instead of pixel area")
-
-    # Subparser for the predict_tile command
-    predict_parser = subparsers.add_parser(
-        "predict", help="Make treecrown predictions of a tile image with model")
-    predict_parser.add_argument("--image_path",
-                                type=str,
-                                help="Specify the path to the object")
-
-    predict_parser.add_argument(
-        "--return_plot",
-        choices=[
-            "image",
-            "dataframe"],
-        default="dataframe",
-        help="Specify whether you want model to return an image with plotted predictions or to return a dataframe with predictions)")
-
-    # Subparser for the train command
-    train_parser = subparsers.add_parser(
-        "train", help="Train the model on an image and return a .pth file of the model")
-    train_parser.add_argument("--modeltype",
-                              choices=[
-                                  "live",
-                                  "dead"],
-                              default="live",
-                              help="Specify whether training a live or dead model")
-    train_parser.add_argument("--csv_file",
-                              nargs='?',
-                              help="path to csv file with annotations for model training",
-                              type=str)
-    train_parser.add_argument("--val_file",
-                              nargs='?',
-                              help="path to csv file with annotations for training validation (validation optional)",
-                              type=str)
-    train_parser.add_argument("--model",
-                              nargs='?',
-                              help="path to a .pth model to further train on",
-                              type=str)
-    train_parser.add_argument("--workers",
-                              default=0,
-                              help="number of CPU dataloader workers (match --cpus-per-task on a SLURM job)",
-                              type=int)
-    train_parser.add_argument("--batch_size",
-                              default=None,
-                              help="training batch size (defaults to 32 for live, 16 for dead if not set)",
-                              type=int)
-    train_parser.add_argument("--max_epochs",
-                              default=None,
-                              help="max training epochs, subject to early stopping on map_50 (defaults to 20 for live, 50 for dead if not set)",
-                              type=int)
-    train_parser.add_argument("--run_name",
-                              default=None,
-                              help="unique name for this run's checkpoint/log files, so sweeps don't overwrite each other (defaults to 'livemodel'/'deadmodel')",
-                              type=str)
-    train_parser.add_argument("--output_dir",
-                              default=".",
-                              help="root directory for the models/ and logs/ subfolders this run writes to (e.g. scratch space)",
-                              type=str)
-    train_parser.add_argument("--train_score_thresh",
-                              default=0.1,
-                              help="dead model only: score_thresh to use during training/validation, overriding the config's deployment threshold (see DeadModel.train docstring)",
-                              type=float)
-    train_parser.add_argument("--patience",
-                              default=None,
-                              help="epochs to wait for map_50 improvement before early stopping (defaults to 5 for live, 20 for dead if not set)",
-                              type=int)
-
-    # Subparser for bigtrain function
-    bigtrain_parser = subparsers.add_parser(
-        "bigtrain", help="Train multiple models on different batch sizes from 8 to 64, saving a model of each")
-
-    # train csv args
-    bigtrain_parser.add_argument("--batch_1_csv",
-                                 help="first training batch csv",
-                                 type=str)
-    bigtrain_parser.add_argument("--batch_2_csv",
-                                 help="first training batch csv",
-                                 type=str)
-    bigtrain_parser.add_argument("--batch_3_csv",
-                                 help="first training batch csv",
-                                 type=str)
-    bigtrain_parser.add_argument("--batch_4_csv",
-                                 help="first training batch csv",
-                                 type=str)
-
-    # validation args
-    bigtrain_parser.add_argument("--val_1_csv",
-                                 help="first training batch csv",
-                                 type=str)
-    bigtrain_parser.add_argument("--val_2_csv",
-                                 help="first training batch csv",
-                                 type=str)
-    bigtrain_parser.add_argument("--val_3_csv",
-                                 help="first training batch csv",
-                                 type=str)
-    bigtrain_parser.add_argument("--val_4_csv",
-                                 help="first training batch csv",
-                                 type=str)
-
-    # test parser
-    testing_parser = subparsers.add_parser(
-        "test", help="Test model recall and precision")
-    testing_parser.add_argument("--model",
-                                help="the model to be tested",
-                                type=str)
-    testing_parser.add_argument("--testfile_list",
-                                help="list of testing image paths, will average the results of each test",
-                                type=list)
-    testing_parser.add_argument("--testfile",
-                                help="single testfile to get recall and accuracy from",
-                                type=list)
-
-    # GFForm parser
-    gfform_parser = subparsers.add_parser(
-        "gfform", help="Track tree death / forest change over multiple years")
-
-    # train csv args
-    gfform_parser.add_argument("--tile1",
-                               help="path to oldest tile in dataset",
-                               type=str)
-    gfform_parser.add_argument("--tile2",
-                               help="path to tile in dataset",
-                               type=str)
-    gfform_parser.add_argument("--tile3",
-                               help="path to most recent tile in dataset",
-                               type=str)
-
-    # parse args
+    parser = build_parser()
     args = parser.parse_args()
-
-    if args.command is None:
-        # If no command is provided, print help and exit
+    if not getattr(args, "func", None):
         parser.print_help()
         return
-
-    if args.command == "maskarea":
-        """
-        Call the maskarea function from the segmentarea module.
-        This function calculates the crown area of trees based on the provided image and CSV file.
-        """
-
-        # Ensure output paths are properly handled
-        output_csv = os.path.join(os.path.dirname(args.csv_path), f"{os.path.splitext(os.path.basename(args.csv_path))[0]}_crownareas.csv")
-
-        if args.shapefile_outpath:
-            output_shapefile = args.shapefile_outpath
-        else:
-            output_shapefile = os.path.join(os.path.dirname(args.csv_path),
-                                            f"{os.path.splitext(os.path.basename(args.csv_path))[0]}_treemasks.shp")
-
-        # Call the crownarea function
-        from segmentarea import crownarea
-        df = crownarea(
-            model_path=args.model_path,
-            csv_path=args.csv_path,
-            image_path=args.image_path,
-            shapefile_outpath=output_shapefile
-        )
-
-        # Save the resulting dataframe to a CSV file
-        if os.path.exists(output_csv):
-            print(f"Warning: {output_csv} already exists and will be overwritten.")
-        df.to_csv(output_csv, index=False)
-        print(f"Crown areas saved to {output_csv}")
-
-        # Notify about shapefile output
-        if os.path.exists(output_shapefile):
-            print(f"Shapefile saved to {output_shapefile}")
-
-    if args.command == "train":
-
-        if args.modeltype == "live":
-            batch_size = args.batch_size if args.batch_size is not None else 32
-            max_epochs = args.max_epochs if args.max_epochs is not None else 20
-            run_name = args.run_name if args.run_name is not None else "livemodel"
-            patience = args.patience if args.patience is not None else 5
-
-            if args.model:
-                model = mort.LiveModel(model=args.model, workers=args.workers)
-            else:
-                model = mort.LiveModel(workers=args.workers)
-
-            model.train(validation_path=args.val_file,
-                        csv_annotations=args.csv_file,
-                        max_epochs=max_epochs,
-                        run_name=run_name,
-                        output_dir=args.output_dir,
-                        patience=patience,
-                        trainingparameters={"batch_size": batch_size, "epochs": max_epochs})
-
-        if args.modeltype == "dead":
-            batch_size = args.batch_size if args.batch_size is not None else 16
-            max_epochs = args.max_epochs if args.max_epochs is not None else 50
-            run_name = args.run_name if args.run_name is not None else "deadmodel"
-            patience = args.patience if args.patience is not None else 20
-
-            if args.model:
-                model = mort.DeadModel(model=args.model, workers=args.workers)
-            else:
-                model = mort.DeadModel(workers=args.workers)
-
-            model.train(validation_path=args.val_file,
-                        csv_annotations=args.csv_file,
-                        max_epochs=max_epochs,
-                        run_name=run_name,
-                        output_dir=args.output_dir,
-                        train_score_thresh=args.train_score_thresh,
-                        patience=patience,
-                        trainingparameters={"batch_size": batch_size, "epochs": max_epochs})
-        else:
-            Warning("Defaulting to using live model")
-
-    if args.command == "predict":
-        if args.return_plot == "image":
-            plot = True
-        elif args.return_plot == "dataframe":
-            plot = False
-
-        predict = mort.MortalityPrediction(
-            livemodel="models/livemodel2.pth",
-            deadmodel='models/deadmodel9.pth',
-            workers=0)
-
-        figure = predict.predict(tile_path=args.image_path,
-                                 return_imageplot=plot)
-
-        # give the right outputs whether it is returning an image or a dataframe
-        if plot:
-            im = Image.fromarray(figure)
-            im.save(f"{os.path.abspath(args.image_path)}_image.png")
-        else:
-            figure.to_csv(f"{os.path.abspath(args.image_path)}_dataframe.csv")
-
-    if args.command == "bigtrain":
-        from utils import bigtrain
-        bigtrain(batch_1_csv=args.batch_1_csv, val_1_csv=args.val_1_csv,
-                 batch_2_csv=args.batch_2_csv, val_2_csv=args.val_2_csv,
-                 batch_3_csv=args.batch_3_csv, val_3_csv=args.val_3_csv,
-                 batch_4_csv=args.batch_4_csv, val_4_csv=args.val_4_csv)
-
-    if args.command == "test":
-        # model = training(model=args.model)
-        if args.testfile_list:
-            model.evaluate(testfile_list=args.testfile_list)
-        if args.testfile:
-            model.evaluate(testfile=args.testfile)
+    args.func(args)
 
 
 if __name__ == "__main__":
     main()
-
-# Command line examples
-
-# To run: python Treedetect/main.py -h
-
-# python3 main.py maskarea --image_path "/lustre/CCAS/gedanlab/Aidanproj/data/aidanproj/Jun_2023.tif" --csv_path "/lustre/CCAS/gedanl$
-
-# python Treedetect/main.py predict --image_path "/path/to/tile_image.jpg" --live_patch_size 2000 --dead_patch_size 1500 --return_plot image
-
-
-# python Treedetect/main.py train
-# --image_path "~/Desktop/Annolog/imgandcsv/negativesample2.JPG"  No image path needed
-# --csv_file "~/Desktop/Annolog/imgandcsv/negativesample2box.csv"
-# --val_file "~/Desktop/Annolog/imgandcsv/negativanno.csv"
-
-# Example use:
-# python Treedetect/main.py predict_tile --image_path "~/Desktop/Annolog/imgandcsv/low1.JPG" --return_plot image
-
-# Treedetect train --modeltype dead --model "models/deadmodel8.pth" --csv_file "" --val_file ""
-# Treedetect train --modeltype dead --csv_file
-# "~/Desktop/Annolog/Phase2anno/Phase2train_dead.csv"
-# --val_file
-# "~/Desktop/Annolog/Phase2anno/Phase2val_dead.csv"

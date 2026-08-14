@@ -50,6 +50,15 @@ def get_transform(augment):
 dataset.get_transform = get_transform
 
 
+from pathlib import Path as _Path
+_CONFIG_DIR = _Path(__file__).resolve().parents[2] / "config"   # repo-root/config, independent of cwd
+
+
+def _cfg(name):
+    """Absolute path to a deepforest config in the repo's config/ dir (works from any cwd)."""
+    return str(_CONFIG_DIR / name)
+
+
 class LiveModel():
 
     def __init__(self,
@@ -63,7 +72,7 @@ class LiveModel():
         label_dict = {"Alive": 0}
 
         if model:
-            m = main.deepforest(config_file='config/livemodelconfig.yml')
+            m = main.deepforest(config_file=_cfg('livemodelconfig.yml'))
             m.model.load_state_dict(torch.load(model, map_location=torch.device("cpu")))
             m.label_dict = label_dict
             m.numeric_to_label_dict = {v: k for k, v in label_dict.items()}
@@ -71,7 +80,7 @@ class LiveModel():
             print(f"using model provided:{model}")
 
         else:
-            m = main.deepforest(config_file='config/livemodelconfig.yml')
+            m = main.deepforest(config_file=_cfg('livemodelconfig.yml'))
             m.use_release()
             m.label_dict = label_dict
             m.numeric_to_label_dict = {v: k for k, v in label_dict.items()}
@@ -217,7 +226,7 @@ class DeadModel():
         label_dict = {"Dead": 0}
 
         if model:
-            self.model = main.deepforest(label_dict={"Dead": 0}, config_file="config/deadmodelconfig.yml")
+            self.model = main.deepforest(label_dict={"Dead": 0}, config_file=_cfg('deadmodelconfig.yml'))
             self.model.model.load_state_dict(torch.load(model, map_location=torch.device("cpu")))
             print(f"using model provided:{model}")
 
@@ -226,7 +235,7 @@ class DeadModel():
             deepforest_release_model = main.deepforest()
             deepforest_release_model.use_release()
 
-            deadmodel = main.deepforest(config_file='config/deadmodelconfig.yml')
+            deadmodel = main.deepforest(config_file=_cfg('deadmodelconfig.yml'))
             deadmodel.label_dict = label_dict
             deadmodel.numeric_to_label_dict = {v: k for k, v in label_dict.items()}
             self.model = deadmodel
@@ -847,7 +856,7 @@ def plot_predictions(image, df, color=None, thickness=3):
 if __name__ == "__main__":
     
     # # # # Base model and base model training # # #
-    # m = main.deepforest(config_file='config/livemodelconfig.yml')
+    # m = main.deepforest(config_file=_cfg('livemodelconfig.yml'))
     # m.use_release()
     # m.label_dict = {"Alive": 0}
     # m.numeric_to_label_dict = {v: k for k, v in m.label_dict.items()}

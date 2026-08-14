@@ -218,25 +218,34 @@ def convert_wide_to_long(df):
     return df_long
 
 
-def discover_site_files(base_dir):
-    """
-    Scan base_dir for per-site subfolders of {id}_YYYY_full.csv files.
+DEFAULT_FILE_PATTERN = r'^(?P<site>.+?)_(?P<year>\d{4})(?:_full)?\.csv$'
 
-    e.g. .../full_data_out/pc/pc_2026_full.csv -> site 'pc', year 2026.
-    Returns {site_id: {year: filepath}}, ready to hand to track_trees.
+
+def discover_site_files(base_dir, pattern=DEFAULT_FILE_PATTERN):
     """
-    pattern = re.compile(r'^(.+)_(\d{4})_full\.csv$')
+    Scan base_dir for per-year detection CSVs and group them by site.
+
+    Matches ``{site}_{YYYY}.csv`` — the ``_full`` suffix is OPTIONAL — whether the files sit
+    directly in base_dir OR inside per-site subfolders, so any of these layouts work:
+
+        base_dir/pc_2026.csv                 base_dir/pc/pc_2026_full.csv
+        base_dir/pc_2026_full.csv            base_dir/Milford_Neck/Milford_Neck_2025.csv
+
+    For a different naming convention, pass a custom ``pattern``: any regex with named groups
+    ``site`` and ``year``. Returns ``{site_id: {year: filepath}}``, ready for ``track_trees``.
+    """
+    rx = re.compile(pattern)
+    # search base_dir itself plus its immediate subfolders (flat or per-site layouts)
+    roots = [base_dir] + [os.path.join(base_dir, e) for e in sorted(os.listdir(base_dir))
+                          if os.path.isdir(os.path.join(base_dir, e))]
     site_files = {}
-    for entry in sorted(os.listdir(base_dir)):
-        site_dir = os.path.join(base_dir, entry)
-        if not os.path.isdir(site_dir):
-            continue
-        for fname in sorted(os.listdir(site_dir)):
-            m = pattern.match(fname)
+    for root in roots:
+        for fname in sorted(os.listdir(root)):
+            m = rx.match(fname)
             if not m:
                 continue
-            site_id, year = m.group(1), int(m.group(2))
-            site_files.setdefault(site_id, {})[year] = os.path.join(site_dir, fname)
+            site_id, year = m.group('site'), int(m.group('year'))
+            site_files.setdefault(site_id, {})[year] = os.path.join(root, fname)
     return site_files
 
 
@@ -473,7 +482,7 @@ def export_analysis_files(df_obs, df_events, output_dir):
 #     conf.columns = ['2.5%', '97.5%', 'OR']
 #     print("\nOdds Ratios (Exp(Coef)):")
 #     print(np.exp(conf))
-    
+
 #     return result
 
 # def plot_probability_curve(model, data, x_var, y_var, x_label, title):

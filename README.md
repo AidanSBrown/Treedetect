@@ -72,7 +72,7 @@ flowchart LR
 |---|---|
 | [`liveanddeadmodels.py`](src/Treedetect/liveanddeadmodels.py) | Core detection. `LiveModel` and `DeadModel` (DeepForest single‑class crown detectors), and `MortalityPrediction`, which runs both on a tile, merges boxes by IoU, and uses a `CropModel` to label each crown **Alive/Dead**. Handles training, tiled prediction, and evaluation. |
 | [`cropmodel.py`](src/Treedetect/cropmodel.py) | Builds, trains, and evaluates the **Alive/Dead crop classifier** (`CropModel`): creates train/val/test crop datasets from annotations and reports accuracy / confusion matrices. |
-| [`main.py`](src/Treedetect/main.py) | Command‑line entry point, exposed as the `treedetect` console script (`predict`, `train`, `bigtrain`, `test`, `maskarea`, `gfform`). |
+| [`main.py`](src/Treedetect/main.py) | Command‑line entry point, exposed as the `treedetect` console script (`predict`, `train`, `sam`, `track`, `evaluate`). |
 
 ### Imagery preprocessing & georeferencing
 | Module | What it does |
@@ -181,19 +181,22 @@ get the official checkpoint from the
 # See all commands
 uv run treedetect -h
 
-# Detect trees on a tile → boxes as CSV (or an overlay image)
-uv run treedetect predict --image_path path/to/tile.tif --return_plot dataframe
-uv run treedetect predict --image_path path/to/tile.tif --return_plot image
+# Detect trees on a tile → labeled boxes CSV  (weights auto-download from Hugging Face)
+uv run treedetect predict --image_path path/to/tile.tif
+uv run treedetect predict --image_path path/to/tile.tif --plot     # also save an overlay image
 
-# Train a detector (live or dead)
-uv run treedetect train --modeltype live \
-    --csv_file train.csv --val_file val.csv --max_epochs 20 --batch_size 32
+# Train a detector (live or dead) → .pth under <output_dir>/models
+uv run treedetect train --modeltype live --csv_file train.csv --val_file val.csv
+uv run treedetect train --modeltype dead --csv_file train_dead.csv --val_file val_dead.csv
 
-uv run treedetect train --modeltype dead \
-    --csv_file train_dead.csv --val_file val_dead.csv
+# Crown areas + mask shapefile for a predictions CSV (SAM)
+uv run treedetect sam --csv_path predictions.csv --image_path tile.tif
 
-# Compute crown areas (SAM) for a CSV of boxes
-uv run treedetect maskarea --image_path tile.tif --csv_path boxes.csv
+# Track trees across years ({site}_YYYY_full.csv under each site subfolder)
+uv run treedetect track --base_dir path/to/full_data_out
+
+# Box recall / precision of a detector against test annotations
+uv run treedetect evaluate --modeltype live --model models/livemodel.pth --testfile test.csv
 ```
 
 ### Python API — full dual‑model + classifier prediction
