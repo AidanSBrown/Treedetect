@@ -3,6 +3,7 @@ import numpy as np
 import geopandas as gpd
 import os
 import re
+import glob
 from shapely.geometry import Point
 import matplotlib.pyplot as plt
 import seaborn as sns
@@ -261,6 +262,136 @@ def process_site(site_id, yearly_files, output_dir):
     return site_id, out_path, len(tracked_df)
 
 
+def build_combined_transitions(tracked_dir, datums, salmax, shrub_h=10.0,
+                               exclusions_shp=None, crs="EPSG:32618",
+                               height_range=(-1, 50), elev_range=(-1, 15),
+                               file_overrides=None, keep_columns=None, output_path=None):
+    """
+    Combine the per-site ``{site}_tracked_trees.csv`` files (the ``process_site`` outputs)
+    into one long transitions table -- the analysis input ``combined_transitions_data.csv``.
+
+    Steps, in order:
+      1. concatenate every ``*_tracked_trees.csv`` in ``tracked_dir`` (site id = filename prefix);
+      2. OPTIONAL girdling / experimental-plot exclusion -- drop stems inside ``exclusions_shp``
+         polygons from their ``exclu_yr`` onward (skipped if the shapefile is missing);
+      3. clip nodata sentinels: ``canopy_height`` outside ``height_range`` and ``elevation``
+         outside ``elev_range`` become NaN;
+      4. Z* = (elevation - MSL) / (MHW - MSL) from the per-site ``datums`` (MSL, MHW);
+      5. fill any missing ``veg_class`` from height (< ``shrub_h`` m -> shrub, else tree);
+      6. map site-max ``salinity``.
+
+    Args:
+        tracked_dir: folder of ``{site}_tracked_trees.csv`` files.
+        datums: ``{site: (MSL, MHW)}`` tidal datums (m, NAVD88) for the Z* index.
+        salmax: ``{site: salinity}`` site-max salinity (ppt).
+        shrub_h: height cut (m) separating understory shrub from overstory tree.
+        exclusions_shp: polygon shapefile with an ``exclu_yr`` field; None to skip step 2.
+        file_overrides: ``{site: path}`` to read a specific file for a site instead of that
+            site's ``{site}_tracked_trees.csv`` (e.g. a hand-corrected copy).
+        keep_columns: if given, only these columns are written to ``output_path`` (the returned
+            frame is always the full table, so ``build_survival_panel`` still sees ``salinity`` /
+            ``marsh_dist``). Use it to slim the committed CSV to the columns analysis actually reads.
+        output_path: if given, also write the combined table there.
+
+    Returns:
+        The full combined long DataFrame (all columns, regardless of ``keep_columns``).
+    """
+    file_overrides = file_overrides or {}
+    frames = []
+    for f in sorted(glob.glob(os.path.join(tracked_dir, "*_tracked_trees.csv"))):
+        site = os.path.basename(f).split('_')[0]
+        frames.append(pd.read_csv(file_overrides.get(site, f)))
+    comb = pd.concat(frames, ignore_index=True)
+    comb['label'] = comb['label'].astype(str).str.strip().str.title()
+    comb = comb.dropna(subset=['year'])
+    comb['year'] = comb['year'].astype(int)
+
+    # (2) girdling / experimental-plot exclusion at the source
+    if exclusions_shp and os.path.exists(exclusions_shp):
+        shp = gpd.read_file(exclusions_shp).to_crs(crs)
+        pts = gpd.GeoDataFrame(comb[['site_id', 'year']],
+                               geometry=gpd.points_from_xy((comb.xmin + comb.xmax) / 2,
+                                                           (comb.ymin + comb.ymax) / 2), crs=crs)
+        hit = gpd.sjoin(pts, shp[['exclu_yr', 'geometry']], predicate='within', how='left')
+        excl_yr = hit.groupby(hit.index)['exclu_yr'].min().reindex(comb.index)
+        drop = excl_yr.notna().values & (comb['year'].values >= excl_yr.fillna(9999).values)
+        rep = comb.loc[drop].groupby('site_id').size().to_dict()
+        comb = comb[~drop].reset_index(drop=True)
+        print(f"Girdling exclusion: dropped {int(drop.sum())} rows  {rep}")
+    elif exclusions_shp:
+        print(f"[!] exclusion shapefile MISSING ({exclusions_shp}) -- NO girdling exclusion applied")
+
+    # (3) clip nodata 
+    comb.loc[~comb['canopy_height'].between(*height_range), 'canopy_height'] = np.nan
+    comb.loc[~comb['elevation'].between(*elev_range), 'elevation'] = np.nan
+
+    # (4) Z* from tidal datums
+    msl = comb['site_id'].map(lambda s: datums.get(s, (np.nan, np.nan))[0])
+    mhw = comb['site_id'].map(lambda s: datums.get(s, (np.nan, np.nan))[1])
+    comb['z_elevation'] = (comb['elevation'] - msl) / (mhw - msl)
+
+    # (5) fill veg_class from height where it's missing/invalid
+    need = ~comb.get('veg_class', pd.Series(index=comb.index, dtype=object)).isin(['tree', 'shrub'])
+    fillable = need & comb['canopy_height'].notna()
+    comb.loc[fillable, 'veg_class'] = np.where(comb.loc[fillable, 'canopy_height'] < shrub_h, 'shrub', 'tree')
+
+    # (6) site-max salinity
+    comb['salinity'] = comb['site_id'].map(salmax)
+
+    if output_path:
+        out = comb[keep_columns] if keep_columns else comb
+        out.to_csv(output_path, index=False)
+        print(f"Wrote {output_path}: {len(out)} rows x {out.shape[1]} cols, "
+              f"years {comb.year.min()}-{comb.year.max()}")
+    return comb
+
+
+def build_survival_panel(comb, output_path=None):
+    """
+    Turn the combined long transitions table into a per-interval survival panel:
+    one row per consecutive (year_start -> year_end) observation of each tree.
+
+    Each interval records ``start_state`` plus the two event flags the Markov rate models fit:
+      - ``mortality_event`` -- Alive at start, Dead at end;
+      - ``fall_event`` -- Dead at start, gone at end over a >1-year gap (a snag fell / was reclaimed).
+    Start-of-interval covariates (``z_elevation``, ``salinity``, ``marsh_dist`` if present, and the
+    box-center ``x``/``y``) are kept for modeling and mapping. 
+
+    Args:
+        comb: the combined long table from ``build_combined_transitions``.
+        output_path: if given, also write the panel there.
+
+    Returns:
+        The interval-level panel DataFrame.
+    """
+    comb = comb.copy()
+    comb['x'] = (comb['xmin'] + comb['xmax']) / 2
+    comb['y'] = (comb['ymin'] + comb['ymax']) / 2
+    has_md = 'marsh_dist' in comb.columns
+    comb = comb.sort_values(['site_id', 'tree_id', 'year'])
+
+    rows = []
+    for (site, tree), h in comb.groupby(['site_id', 'tree_id'], sort=False):
+        yr = h['year'].values; lb = h['label'].values
+        ze, sa = h['z_elevation'].values, h['salinity'].values
+        md = h['marsh_dist'].values if has_md else np.full(len(h), np.nan)
+        xx, yy = h['x'].values, h['y'].values
+        for i in range(len(yr) - 1):
+            dt = int(yr[i + 1] - yr[i]); la, lbn = lb[i], lb[i + 1]
+            rows.append({
+                'site_id': site, 'tree_id': tree, 'year_start': int(yr[i]), 'year_end': int(yr[i + 1]),
+                'interval_length': dt, 'start_state': la,
+                'mortality_event': int(la == 'Alive' and lbn == 'Dead'),
+                'fall_event': int(la == 'Dead' and lbn == 'Alive' and dt > 1),
+                'z_elevation': ze[i], 'salinity': sa[i], 'marsh_dist': md[i], 'x': xx[i], 'y': yy[i]})
+    panel = pd.DataFrame(rows)[['site_id', 'tree_id', 'year_start', 'year_end', 'interval_length',
+                                'start_state', 'mortality_event', 'fall_event', 'z_elevation',
+                                'salinity', 'marsh_dist', 'x', 'y']]
+    if output_path:
+        panel.to_csv(output_path, index=False)
+        print(f"Wrote {output_path}: {len(panel)} intervals")
+    return panel
+
 
 def diagnose_tracking(df_long):
     """
@@ -424,297 +555,7 @@ def export_analysis_files(df_obs, df_events, output_dir):
     return df_panel
 
 # output_directory = os.path.dirname(file_path)
-# export_analysis_files(df, df_events, output_directory)
-
-
-# ---------------------------------------------------------
-# 3. Analysis
-# ---------------------------------------------------------
-
-# import pandas as pd
-# import numpy as np
-# import matplotlib.pyplot as plt
-# import seaborn as sns
-# import statsmodels.formula.api as smf
-# import statsmodels.api as sm
-
-# # --- CONFIGURATION ---
-# INPUT_FILE = '~/Desktop/Geospatial/Clean_Data/salinity_work/analysis_modeling_panel.csv'
-# OUTPUT_DIR = '~/Desktop/Geospatial/Clean_Data/salinity_work/plots/'
-
-# # Ensure output directory exists
-# import os
-# if not os.path.exists(OUTPUT_DIR):
-#     os.makedirs(OUTPUT_DIR)
-
-# def load_and_prep(path):
-#     print(f"Loading {path}...")
-#     df = pd.read_csv(path)
-    
-#     # 1. Standardize Covariates (Z-scores) 
-#     # Critical for comparing effect sizes between Elevation (meters) and Salinity (ppt)
-#     df['z_elev_scaled'] = (df['z_elevation'] - df['z_elevation'].mean()) / df['z_elevation'].std()
-    
-#     # Handle missing salinity if necessary
-#     if 'salinity' in df.columns:
-#         df['sal_scaled'] = (df['salinity'] - df['salinity'].mean()) / df['salinity'].std()
-    
-#     print(f"Data Loaded: {len(df)} intervals.")
-#     return df
-
-# def run_logistic_model(data, formula, model_name):
-#     print(f"\n--- RUNNING MODEL: {model_name} ---")
-#     print(f"Formula: {formula}")
-#     print(f"N = {len(data)}")
-    
-#     # Using GEE (Generalized Estimating Equations) to account for 
-#     # repeated measures on the same tree or site (Cluster Robust Errors)
-#     # If site_id is your cluster:
-#     model = smf.gee(formula, groups=data['site_id'], data=data, family=sm.families.Binomial()) # using multiple sites-- add groups=data['site_id'] if needed
-#     result = model.fit()
-    
-#     print(result.summary())
-    
-#     # Extract Odds Ratios
-#     params = result.params
-#     conf = result.conf_int()
-#     conf['OR'] = params
-#     conf.columns = ['2.5%', '97.5%', 'OR']
-#     print("\nOdds Ratios (Exp(Coef)):")
-#     print(np.exp(conf))
-
-#     return result
-
-# def plot_probability_curve(model, data, x_var, y_var, x_label, title):
-#     """
-#     Plots the Model Curve (Predicted Probability) vs Empirical Data (Binned)
-#     """
-#     plt.figure(figsize=(8, 6))
-    
-#     # 1. Plot Empirical Bins (The "Truth")
-#     # Bin the x_variable into 10 deciles and calculate mean probability
-#     data['bin'] = pd.qcut(data[x_var], q=10, duplicates='drop')
-#     binned = data.groupby('bin', observed=True).agg({
-#         x_var: 'mean',
-#         y_var: 'mean',
-#         'tree_id': 'count'
-#     }).reset_index()
-    
-#     # FIX: Removed 'label' argument to prevent TypeError
-#     sns.scatterplot(
-#         data=binned, x=x_var, y=y_var, 
-#         size='tree_id', sizes=(50, 400), color='black', alpha=0.7
-#     )
-    
-#     # 2. Plot Model Prediction (The "Fit")
-#     x_range = np.linspace(data[x_var].min(), data[x_var].max(), 100)
-#     pred_data = pd.DataFrame({x_var: x_range})
-    
-#     # Fill other model covariates with their mean
-#     for col in model.model.exog_names:
-#         if col not in [x_var, 'Intercept']:
-#             pred_data[col] = data[col].mean()
-            
-#     pred_probs = model.predict(pred_data)
-    
-#     plt.plot(x_range, pred_probs, color='red', linewidth=3, label='Model Fit')
-
-#     # 3. Manual Legend Entry (The Workaround)
-#     # We add an invisible dot to the legend to replace the one we removed from scatterplot
-#     plt.plot([], [], 'o', color='black', alpha=0.7, label='Observed (Binned)')
-    
-#     # Formatting
-#     plt.xlabel(x_label)
-#     plt.ylabel(f"Probability of {title}")
-#     plt.title(f"{title} vs {x_label}")
-#     plt.grid(True, linestyle='--', alpha=0.5)
-#     plt.legend()
-#     plt.ylim(-0.05, 1.05)
-    
-#     save_path = os.path.join(OUTPUT_DIR, f"plot_{title}_{x_var}.png")
-#     plt.savefig(save_path, dpi=300)
-#     print(f"Saved Plot: {save_path}")
-#     plt.close()
-
-# # # --- MAIN EXECUTION ---
-# df = load_and_prep(INPUT_FILE)
-
-# # 1. MORTALITY MODEL
-# # Subset: Only trees that were ALIVE at the start of the interval
-# mortality_data = df[df['start_state'] == 'Alive'].copy()
-
-# # Note: We weight by interval_length? 
-# # Or just accept that a 6-year gap has higher risk than 1-year.
-# # For simple logistic, we model the binary outcome. 
-# # (Advanced: Use Complementary Log-Log link for variable time intervals, but Logit is robust for now)
-
-# mort_model = run_logistic_model(
-#     mortality_data, 
-#     formula='mortality_event ~ z_elevation + salinity + marsh_dist', 
-#     model_name='Mortality Risk'
-# )
-
-# plot_probability_curve(mort_model, mortality_data, 'z_elevation', 'mortality_event', 'Elevation (NAVD88 m)', 'Mortality')
-# if 'salinity' in mortality_data.columns:
-#     plot_probability_curve(mort_model, mortality_data, 'salinity', 'mortality_event', 'Salinity (ppt)', 'Mortality')
-
-
-# # 2. SNAG FALL MODEL (Persistence)
-# # Subset: Only trees that were DEAD at the start of the interval
-# # (We want to know: Given it's a snag, what makes it fall?)
-# fall_data = df[df['start_state'] == 'Dead'].copy()
-
-# if len(fall_data) > 50:
-#     fall_model = run_logistic_model(
-#         fall_data,
-#         formula='fall_event ~ z_elevation + salinity + marsh_dist',
-#         model_name='Snag Fall Risk'
-#     )
-    
-#     plot_probability_curve(fall_model, fall_data, 'z_elevation', 'fall_event', 'Elevation (NAVD88 m)', 'Snag Fall')
-# else:
-#     print("Not enough standing dead trees to model Fall Risk rigorously.")
-
-
-
-
-
-
-# #--------------------------------------------------------------
-# # MEAN SITE SALINITY MODELS
-# #--------------------------------------------------------------
-# import statsmodels.api as sm
-# from scipy import stats
-
-# import pandas as pd
-
-# # 1. Load the structured modeling panel (NOT the raw tracking data)
-# INPUT_FILE = '~/Desktop/Geospatial/Clean_Data/salinity_work/analysis_modeling_panel.csv'
-# df = pd.read_csv(INPUT_FILE)
-
-# # 2. Calculate Mean Site Salinity and merge it into the dataframe
-# if 'salinity' in df.columns:
-#     site_salinity = df.groupby('site_id')['salinity'].mean().reset_index()
-#     site_salinity.columns = ['site_id', 'mean_site_salinity']
-#     df = df.merge(site_salinity, on='site_id', how='left')
-# else:
-#     raise ValueError("CRITICAL ERROR: 'salinity' column is missing from the modeling panel.")
-
-# def run_site_specific_models(data, target_col, title, target_z=1):
-#     print("\n" + "="*60)
-#     print(f"SITE-BY-SITE MODELS: {title}")
-#     print("="*60)
-    
-#     results_list = []
-#     sites = data['site_id'].unique()
-    
-#     for site in sites:
-#         site_data = data[data['site_id'] == site].copy()
-        
-#         if len(site_data[target_col].unique()) < 2:
-#             print(f"[{site.upper()}] SKIPPED: No variance in outcome.")
-#             continue
-            
-#         X = site_data[['z_elevation']]
-#         X = sm.add_constant(X)
-#         y = site_data[target_col]
-        
-#         try:
-#             model = sm.Logit(y, X).fit(disp=0)
-            
-#             coef = model.params['z_elevation']
-#             pval = model.pvalues['z_elevation']
-#             intercept = model.params['const']
-            
-#             # --- THE NEW MATH ---
-#             # Calculate Log-Odds at specific Z elevation: y = mx + b
-#             log_odds_at_z = intercept + (coef * target_z)
-            
-#             results_list.append({
-#                 'Site': site.upper(),
-#                 'N_Obs': len(site_data),
-#                 'Events': site_data[target_col].sum(),
-#                 'Intercept': intercept,
-#                 'Elev_Coef': coef,
-#                 'Elev_P_Value': pval,
-#                 f'LogOdds_Z{target_z}': log_odds_at_z, # Store the specific risk
-#                 'Mean_Salinity': site_data['mean_site_salinity'].iloc[0] if 'mean_site_salinity' in site_data.columns else np.nan
-#             })
-            
-#         except np.linalg.LinAlgError:
-#             print(f"[{site.upper()}] SKIPPED: Matrix inversion failed.")
-            
-#     if results_list:
-#         res_df = pd.DataFrame(results_list)
-#         res_df = res_df.sort_values(by='Mean_Salinity')
-        
-#         print("\nSUMMARY TABLE:")
-#         pd.options.display.float_format = '{:.3f}'.format
-#         print(res_df.to_string(index=False))
-#         return res_df
-#     else:
-#         print("No valid site models could be generated.")
-#         return None
-
-
-# def analyze_and_plot_meta_effects(mort_results_df, fall_results_df, output_dir, target_z=1.5):
-#     print("\n" + "="*60)
-#     print(f"META-ANALYSIS: SITE SALINITY EFFECTS AT Z={target_z}")
-#     print("="*60)
-    
-#     import os
-#     if not os.path.exists(output_dir):
-#         os.makedirs(output_dir)
-
-#     plt.figure(figsize=(8, 6))
-    
-#     # Use the new Log-Odds column for the Y-axis
-#     y_col = f'LogOdds_Z{target_z}'
-    
-#     sns.regplot(
-#         data=mort_results_df, 
-#         x='Mean_Salinity', 
-#         y=y_col,
-#         scatter_kws={'s': 150, 'color': 'darkred', 'edgecolor': 'black'},
-#         line_kws={'color': 'black', 'linestyle': '--'}
-#     )
-    
-#     for i, row in mort_results_df.iterrows():
-#         plt.text(row['Mean_Salinity'] + 0.1, row[y_col], row['Site'], 
-#                  fontsize=12, fontweight='bold')
-
-#     # Calculate correlation based on the shifted risk
-#     r, p = stats.pearsonr(mort_results_df['Mean_Salinity'], mort_results_df[y_col])
-    
-#     plt.title(f"Mortality Risk at Z={target_z}m vs Mean Site Salinity\n(r = {r:.2f}, p = {p:.3f})", fontsize=14)
-#     plt.xlabel("Mean Site Salinity (ppt)", fontsize=12)
-#     plt.ylabel(f"Mortality (Log-Odds at Z={target_z}m)", fontsize=12)
-#     plt.grid(True, linestyle=':', alpha=0.6)
-    
-#     save_path = os.path.join(output_dir, f"meta_MeanSalinity_vs_Mortality_Z{target_z}.png")
-#     plt.savefig(save_path, dpi=300, bbox_inches='tight')
-#     print(f"Saved Meta-Plot: {save_path}")
-#     plt.close()
-
-#     print("\nSnag Persistence (Ghost Forest Density) by Mean Salinity:")
-#     print(fall_results_df[['Site', 'Mean_Salinity', 'N_Obs']].sort_values('Mean_Salinity').to_string(index=False))
-
-# # --- EXECUTE THE META-ANALYSIS ---
-# # Run the models (the target_z=1.5 is already set as default in the function definition)
-# mortality_data = df[df['start_state'] == 'Alive'].copy()
-# mort_results = run_site_specific_models(mortality_data, 'mortality_event', 'MORTALITY RISK')
-
-# fall_data = df[df['start_state'] == 'Dead'].copy()
-# if len(fall_data) > 50:
-#     fall_results = run_site_specific_models(fall_data, 'fall_event', 'SNAG FALL RISK')
-
-# OUTPUT_DIR = '~/Desktop/Geospatial/Clean_Data/salinity_work/plots/'
-
-# if mort_results is not None and fall_results is not None:
-#     analyze_and_plot_meta_effects(mort_results, fall_results, OUTPUT_DIR)
-
-
-
+# export_analysis_files(df, df_events, output_directory)x
 
 def apply_strict_recruitment_filter(df, gap_radius=5.0, cluster_radius=5.0):
     """
@@ -971,248 +812,5 @@ def calculate_gap_dynamics(df, search_radius=5.0):
     return df
 
 
-    # # ---------------------------------------------------------
-    # # MAIN EXECUTION
-    # # ---------------------------------------------------------
-    # file_path = '~/Desktop/Geospatial/Clean_Data/salinity_work/combined_transitions_data.csv'
-    # output_path = '~/Desktop/Geospatial/Clean_Data/salinity_work/combined_transitions_with_recruits.csv'
-    # output_dir = os.path.dirname(file_path)
-
-    # df = pd.read_csv(file_path)
-
-    # df['x_center'] = (df['xmin'] + df['xmax']) / 2
-    # df['y_center'] = (df['ymin'] + df['ymax']) / 2
-    # # Standardize
-    # df['label'] = df['label'].str.strip().str.title()
-    # df = df.sort_values(by=['site_id', 'tree_id', 'year'])
-
-    # # 1. GAP DYNAMICS (per-observation snag proximity/density covariates)
-    # df = calculate_gap_dynamics(df, search_radius=5.0)
-
-    # # 2. RECRUITMENT DETECTION (candidate ID + height/gap/cluster filter + persistence confirmation)
-    # df, df_recruit_candidates = apply_strict_recruitment_filter(df, gap_radius=5.0, cluster_radius=5.0)
-
-    # # Map Site -> All Survey Years
-    # site_survey_years = df.groupby('site_id')['year'].unique().apply(sorted).to_dict()
-
-    # # 3. PRE-COMPUTE SPATIAL INDEX FOR DEAD TREES
-    # # ---------------------------------------------------------
-    # # We need to quickly query: "Is there a dead tree at (x,y) in Site S, Year Y?"
-    # print("Building spatial indexes for fall verification...")
-    # dead_lookup = {}
-    # # Filter only Dead trees
-    # dead_trees = df[df['label'] == 'Dead']
-
-    # if not dead_trees.empty:
-    #     for (site, year), group in dead_trees.groupby(['site_id', 'year']):
-    #         # Drop NaNs just in case
-    #         coords = group[['x_center', 'y_center']].dropna().values
-    #         if len(coords) > 0:
-    #             tree_idx = KDTree(coords)
-    #             dead_lookup[(site, year)] = tree_idx
-
-    # print(f"Loaded {len(df)} records. Analyzing transitions...")
-
-    # # 4. STATE RATCHET LOGIC (With Strict Fall Check)
-    # # ---------------------------------------------------------
-    # events = []
-
-    # for (site, tree), history in df.groupby(['site_id', 'tree_id']):
-
-    #     obs_years = history['year'].values
-    #     obs_labels = history['label'].values
-
-    #     # --- A. OBSERVED TRANSITIONS ---
-    #     for i in range(len(obs_years) - 1):
-    #         year_a = obs_years[i]
-    #         label_a = obs_labels[i]
-
-    #         year_b = obs_years[i+1]
-    #         label_b = obs_labels[i+1]
-
-    #         gap = year_b - year_a
-
-    #         # 1. MORTALITY (Alive -> Dead)
-    #         if label_a == 'Alive' and label_b == 'Dead':
-    #             events.append({
-    #                 'tree_id': tree, 'site_id': site, 'event_type': 'Mortality',
-    #                 'reason': 'Observed (Alive->Dead)', 'event_year': year_b, 'gap_years': gap,
-    #                 'x': history.iloc[i]['x_center'], 'y': history.iloc[i]['y_center'],
-    #                 'z_elevation': history.iloc[i]['z_elevation']
-    #             })
-
-    #         # 2. REPLACEMENT (Dead -> Alive)
-    #         elif label_a == 'Dead' and label_b == 'Alive':
-    #             if gap == 1:
-    #                 # SHORT GAP: Detection Error (Alive -> Error -> Alive). Ignore.
-    #                 pass
-    #             else:
-    #                 # LONG GAP (>1 Year): Replacement of fallen tree with shrub.
-    #                 events.append({
-    #                     'tree_id': tree, 'site_id': site, 'event_type': 'Fall',
-    #                     'reason': 'Replacement (Dead->Alive)', 'event_year': year_b, 'gap_years': gap,
-    #                     'x': history.iloc[i]['x_center'], 'y': history.iloc[i]['y_center'],
-    #                     'z_elevation': history.iloc[i]['z_elevation']
-    #                 })
-
-    #     # --- B. TERMINAL DISAPPEARANCE (Strict Fall Check) ---
-    #     last_year = obs_years[-1]
-    #     last_label = obs_labels[-1]
-
-    #     all_site_years = np.array(site_survey_years[site])
-    #     future_surveys = all_site_years[all_site_years > last_year]
-
-    #     if len(future_surveys) > 0:
-    #         disappear_year = future_surveys[0]
-    #         gap = disappear_year - last_year
-
-    #         # 3. FALL CHECK (Dead -> Gone)
-    #         if last_label == 'Dead':
-    #             # --- STRICT CHECK: Is there a Dead tree nearby in the disappear_year? ---
-    #             is_false_fall = False
-
-    #             # Get last known location
-    #             last_x = history.iloc[-1]['x_center']
-    #             last_y = history.iloc[-1]['y_center']
-
-    #             if not np.isnan(last_x) and not np.isnan(last_y):
-    #                 # Look up spatial index for this site + year
-    #                 if (site, disappear_year) in dead_lookup:
-    #                     spatial_index = dead_lookup[(site, disappear_year)]
-    #                     # Query for nearest neighbor within 3 meters
-    #                     dists, _ = spatial_index.query([last_x, last_y], k=1, distance_upper_bound=3.0)
-
-    #                     if dists != float('inf'):
-    #                         # Found a dead tree within 3m! This is likely an ID switch.
-    #                         is_false_fall = True
-
-    #             if is_false_fall:
-    #                 # Log as "False Fall" for audit, but NOT as a real Fall event
-    #                 events.append({
-    #                     'tree_id': tree, 'site_id': site, 'event_type': 'False Fall',
-    #                     'reason': 'Neighbor Found (ID Switch)', 'event_year': disappear_year, 'gap_years': gap,
-    #                     'x': last_x, 'y': last_y, 'z_elevation': history.iloc[-1]['z_elevation']
-    #                 })
-    #             else:
-    #                 # Confirmed Fall
-    #                 events.append({
-    #                     'tree_id': tree, 'site_id': site, 'event_type': 'Fall',
-    #                     'reason': 'Gone (Dead->Missing)', 'event_year': disappear_year, 'gap_years': gap,
-    #                     'x': last_x, 'y': last_y, 'z_elevation': history.iloc[-1]['z_elevation']
-    #                 })
-
-    # # 5. ADD CONFIRMED RECRUITMENT EVENTS TO THE SAME EVENTS LIST
-    # # ---------------------------------------------------------
-    # if not df_recruit_candidates.empty:
-    #     confirmed_recruits = df_recruit_candidates[df_recruit_candidates['recruit_status'] == 'Confirmed']
-    #     for _, row in confirmed_recruits.iterrows():
-    #         events.append({
-    #             'tree_id': row['tree_id'], 'site_id': row['site_id'], 'event_type': 'Recruitment',
-    #             'reason': row['recruit_reason_base'], 'event_year': row['recruit_flag_year'],
-    #             'gap_years': row['next_year'] - row['recruit_flag_year'],
-    #             'x': row['x'], 'y': row['y'], 'z_elevation': row['z_elevation']
-    #         })
-
-    # # ---------------------------------------------------------
-    # # 6. EXPORT
-    # # ---------------------------------------------------------
-    # df_events = pd.DataFrame(events)
-
-    # if not df_events.empty:
-    #     print("\n--- EVENTS CAPTURED ---")
-    #     print(df_events['event_type'].value_counts())
-
-    #     def export_gdf(data, filename):
-    #         if data.empty: return
-    #         data = data.dropna(subset=['x', 'y'])
-
-    #         geometry = [Point(xy) for xy in zip(data['x'], data['y'])]
-    #         gdf = gpd.GeoDataFrame(data, geometry=geometry, crs="EPSG:26918")
-
-    #         out_path = os.path.join(output_dir, f"{filename}.gpkg")
-
-    #         gdf.to_file(out_path, driver="GPKG")
-    #         print(f"Saved: {out_path} ({len(gdf)} features)")
-
-    #     export_gdf(df_events[df_events['event_type'] == 'Mortality'], "mortality_events_strict")
-    #     export_gdf(df_events[df_events['event_type'] == 'Fall'], "fall_events_strict")
-    #     # Export False Falls to check if the logic is working
-    #     export_gdf(df_events[df_events['event_type'] == 'False Fall'], "false_falls_audit")
-    #     # Confirmed recruits only -- feeds the recruitment-by-elevation numbers
-    #     export_gdf(df_events[df_events['event_type'] == 'Recruitment'], "recruitment_events_confirmed")
-
-    #     # Full candidate audit (Confirmed + Pending + Rejected) so the spatial
-    #     # filter can be sanity-checked visually, same pattern as false_falls_audit
-    #     if not df_recruit_candidates.empty:
-    #         audit_cols = ['tree_id', 'site_id', 'recruit_status', 'recruit_reason', 'recruit_flag_year',
-    #                     'next_year', 'x', 'y', 'z_elevation', 'canopy_height', 'veg_class']
-    #         export_gdf(df_recruit_candidates[audit_cols].copy(), "recruitment_candidates_audit")
-    # else:
-    #     print("No events found.")
-
-    # # 7. MODELING PANEL (events list + per-interval covariates, incl. is_recruit)
-    # # ---------------------------------------------------------
-    # export_analysis_files(df, df_events, output_dir)
-
-    # # 8. SAVE ENRICHED TRACKING DATA
-    # # ---------------------------------------------------------
-    # df.to_csv(output_path, index=False)
-    # print(f"Saved enriched tracking data: {output_path}")
-
-
 if __name__ == "__main__":
-    
-    # files_list = ["~/Desktop/Geospatial/2026_data/di_2026_final.csv", 
-    #               "~/Desktop/Geospatial/2026_data/gi_2026_final.csv", 
-    #               "~/Desktop/Geospatial/2026_data/mb_2026_final.csv", 
-    #               "~/Desktop/Geospatial/2026_data/mn_2026_final.csv", 
-    #               "~/Desktop/Geospatial/2026_data/ms_2026_final.csv", 
-    #               "~/Desktop/Geospatial/2026_data/pc_2026_final.csv",
-    #               "~/Desktop/Geospatial/2026_data/po_2026_final.csv"]
-
-    # all_trees = pd.DataFrame()
-    # for file_path in files_list:
-        
-    #     # Combine all files into a single dataframe
-    #     df = pd.read_csv(file_path)
-
-    #     # Add a site id column based on the filename
-    #     site_id = os.path.basename(file_path).split('_')[0]  # Extract the site id from the filename
-    #     df['site_id'] = site_id
-
-    #     all_trees = pd.concat([all_trees, df], ignore_index=True)   
-
-    #     # drop geometry columns if they exist
-    #     geometry_cols = ['geometry', 'geom']
-    #     all_trees = all_trees.drop(columns=[col for col in geometry_cols if col in all_trees.columns], errors='ignore')
-
-    # all_trees.to_csv("~/Desktop/Geospatial/2026_data/combined_2026_predictions_clean.csv", index=False)
-
-    # ---------------------------------------------------------
-    # PARALLEL TRACKING: one worker process per site
-    # ---------------------------------------------------------
-    BASE_DIR = "~/Desktop/Geospatial/Clean_Data/full_data_out"
-    OUTPUT_DIR = BASE_DIR
-
-    site_files = discover_site_files(BASE_DIR)
-    if not site_files:
-        print(f"No '{{id}}_YYYY_full.csv' files found under {BASE_DIR}")
-    else:
-        print(f"Discovered {len(site_files)} sites: {', '.join(sorted(site_files))}")
-        os.makedirs(OUTPUT_DIR, exist_ok=True)
-
-        max_workers = min(len(site_files), os.cpu_count() or 1)
-        with ProcessPoolExecutor(max_workers=max_workers) as executor:
-            futures = {
-                executor.submit(process_site, site, files, OUTPUT_DIR): site
-                for site, files in site_files.items()
-            }
-            for future in as_completed(futures):
-                site = futures[future]
-                try:
-                    sid, out_path, n_rows = future.result()
-                    print(f"[{sid}] DONE: {n_rows} rows -> {out_path}")
-                except Exception as exc:
-                    print(f"[{site}] FAILED: {exc}")
-
-    print("=== SCRIPT EXECUTION COMPLETE ===")
+    pass

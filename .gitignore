@@ -20,9 +20,19 @@ logs/*
 *.json
 *.txt
 
-# ...but DO keep README/docs images (override the *.png rule above)
+# keep README/docs images (override the *.png rule above)
 !docs/
 !docs/*.png
+
+# keep the workflow analysis data so the
+# datageneration notebook reproduces the Markov chain
+!workflow/data/yearly/*.csv
+!workflow/data/combined_transitions_data.csv
+!workflow/data/analysis_modeling_panel.csv
+!workflow/data/markov_community_table.csv
+!workflow/data/markov_transition_matrix.csv
+!workflow/data/markov_rate_gee_coefficients.csv
+!workflow/data/all_predictions_all_years.csv
 
 # Other
 __pycache__

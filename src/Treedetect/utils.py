@@ -25,6 +25,27 @@ from rasterio.windows import Window
 import pyproj
 from rasterstats import zonal_stats
 from .fcc import add_fcc_to_csv
+from pathlib import Path
+
+
+def find_repo_root(marker="pyproject.toml", start=None):
+    """
+    Walk up from `start` (default: the current working directory) until a directory
+    containing `marker` is found, and return it as a Path. Lets notebooks and scripts
+    locate the repo root (and its data/ folder) without hardcoding an absolute path.
+
+    Args:
+        marker (str): filename that marks the repo root (default 'pyproject.toml').
+        start (str | Path | None): where to start searching (default: cwd).
+
+    Returns:
+        pathlib.Path: the directory containing `marker`.
+    """
+    start = Path(start).resolve() if start else Path.cwd().resolve()
+    for d in (start, *start.parents):
+        if (d / marker).exists():
+            return d
+    raise FileNotFoundError(f"repo root containing '{marker}' not found above {start}")
 
 
 def split_raster_into_patches(input_raster_path, output_dir, real_world_patch_size_m=50):
@@ -338,7 +359,7 @@ def patch_size_from_raster(raster_path):
 
 # patch_size_from_raster('~/Desktop/DJI_20250729160624_0976_D.JPG')
 
-def classify_shrub(csv = None, df = None, shrub_height_threshold=15):
+def classify_shrub(csv = None, df = None, shrub_height_threshold=10):
     """
     Classify trees as shrubs or not based on height threshold.
     Using vectorized operations for better performance and reliability.
@@ -564,7 +585,7 @@ def z_elevation(site=str, csv_path=None, df=None):
 
     return combined_df
 
-def preprocess(csv, chm_path = None, dtm_path = None, img_path = None, dem = None, site = None, outpath = None):
+def preprocess(csv, chm_path = None, dtm_path = None, img_path = None, dem = None, site = None, outpath = None, shrub_height_threshold = 10):
     """
     Preprocess the dataframe by adding all suplementary data as specified.
     
@@ -590,7 +611,7 @@ def preprocess(csv, chm_path = None, dtm_path = None, img_path = None, dem = Non
     if img_path:
         df = add_fcc_to_csv(df=df, rgb_path=img_path, output_csv=None)
 
-    df = classify_shrub(df=df)
+    df = classify_shrub(df=df, shrub_height_threshold=shrub_height_threshold)
     df = z_elevation(site=site, df=df)
 
     if outpath:
