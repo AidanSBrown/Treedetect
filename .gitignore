@@ -24,8 +24,7 @@ logs/*
 !docs/
 !docs/*.png
 
-# keep the workflow analysis data so the
-# datageneration notebook reproduces the Markov chain
+# keep the workflow analysis data so the datageneration notebook reproduces the Markov chain
 !workflow/data/yearly/*.csv
 !workflow/data/combined_transitions_data.csv
 !workflow/data/analysis_modeling_panel.csv
@@ -45,10 +44,5 @@ data/WEBODM
 .yaml
 docs/hf_model_card.md
 juantests
-
-
-
-
-
 
 .venv/
