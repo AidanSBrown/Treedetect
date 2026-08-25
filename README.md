@@ -249,27 +249,27 @@ forest‑to‑marsh Markov projections.
 ### Reproducible notebooks
 
 The whole chain — **tile → predictions → tracked data → Markov model → figures** — is captured as
-three runnable, documented Jupyter notebooks in [`workflow/code/`](workflow/code/), each
+three runnable, documented Jupyter notebooks in [`workflow/code/jupyter/`](workflow/code/jupyter/), each
 writing into the self‑contained [`workflow/`](workflow/) folder so the paper's results
 reproduce end‑to‑end:
 
 | Notebook | Does | Reads → Writes |
 |---|---|---|
-| [`tile_to_predictions.ipynb`](workflow/code/tile_to_predictions.ipynb) | The **detection** half: one orthomosaic tile → labeled, measured, georeferenced crowns. The `MortalityPrediction` detection API is shown as documentation (needs the HF weights); every executed cell reads the archived predictions, and the **elevation + tidal‑index** step is recomputed live from a site DEM. Runs top‑to‑bottom with no weights. | drone tile → `{site}_{year}_full.csv` |
-| [`datageneration.ipynb`](workflow/code/datageneration.ipynb) | The **data pipeline**: cross‑year tracking (`treetrack.py`, gated `RUN_TRACKING`), the Milford Neck DEM‑gap elevation recovery, the survival panel + standing composition, and the **community‑rate Markov model** (GEE mortality, φ(Z\*) fall, canopy‑opening recruitment — with an in‑depth recruitment section). | `all_predictions_all_years.csv` / `*_tracked_trees.csv` → `combined_transitions_data.csv`, `analysis_modeling_panel.csv`, `markov_community_table.csv`, `markov_transition_matrix.csv`, `markov_rate_gee_coefficients.csv` |
-| [`figuregeneration.ipynb`](workflow/code/figuregeneration.ipynb) | The **paper figures**, from the tables above (composition, hold‑out validation, Markov diagram + grid, shrub‑density drivers, rate ramps). Figures are saved and shown inline. | the CSVs above → `workflow/figures/*.png` |
+| [`tile_to_predictions.ipynb`](workflow/code/jupyter/tile_to_predictions.ipynb) | The **detection** half: one orthomosaic tile → labeled, measured, georeferenced crowns. The `MortalityPrediction` detection API is shown as documentation (needs the HF weights); every executed cell reads the archived predictions, and the **elevation + tidal‑index** step is recomputed live from a site DEM. Runs top‑to‑bottom with no weights. | drone tile → `{site}_{year}_full.csv` |
+| [`datageneration.ipynb`](workflow/code/jupyter/datageneration.ipynb) | The **data pipeline**: a one‑site cross‑year **tracking demo** (`treetrack.py`, `testrun` gate), the analysis inputs rebuilt from the tracked stems by `build_combined_transitions` / `build_survival_panel` (gated `REGENERATE_FROM_RAW`), and the **community‑rate Markov model** (GEE mortality, φ(Z\*) fall, canopy‑opening recruitment — with an in‑depth recruitment section). Defaults to the committed CSVs, so it runs with no private data. | `workflow/data/yearly/*` + `*_tracked_trees.csv` → `combined_transitions_data.csv`, `analysis_modeling_panel.csv`, `markov_community_table.csv`, `markov_transition_matrix.csv`, `markov_rate_gee_coefficients.csv` |
+| [`figuregeneration.ipynb`](workflow/code/jupyter/figuregeneration.ipynb) | The **paper figures**, from the tables above (composition, hold‑out validation, Markov diagram + grid, shrub‑density drivers, rate ramps). Figures are saved and shown inline. | the CSVs above → `workflow/figures/*.png` |
 
 The generated tables reproduce the working analysis outputs exactly (verified to numerical precision).
 `workflow/data/` also archives `all_predictions_all_years.csv` — the truly‑raw, all‑sites,
 all‑years detection table — as the provenance root.
 
-**Zero‑setup script versions.** [`workflow/code/raw_files/`](workflow/code/raw_files/)
+**Zero‑setup script versions.** [`workflow/code/pep723/`](workflow/code/pep723/)
 holds **PEP 723** (inline‑dependency) copies of all three notebooks — `tile_to_predictions.py`,
 `datageneration.py`, `figuregeneration.py`. Each declares its own dependencies in a header comment, so
 with [uv](https://docs.astral.sh/uv/) installed you can run any of them with no venv and no install:
 
 ```bash
-uv run workflow/code/raw_files/figuregeneration.py   # builds an ephemeral env, runs, done
+uv run workflow/code/pep723/figuregeneration.py   # builds an ephemeral env, runs, done
 ```
 
 Same code as the notebooks (magics stripped, markdown kept as comments); handy for CI or a quick rerun.
