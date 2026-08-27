@@ -12,6 +12,7 @@ from tqdm import tqdm
 from scipy.stats import linregress
 import os
 from rasterio.features import rasterize
+from matplotlib import pyplot as plt
 
 
 def process_sam1_crowns_chipped(

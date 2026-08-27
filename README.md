@@ -1,17 +1,10 @@
 # Treedetect
 
-**Treedetect** turns orthomosaic drone imagery of a coastal forest into individual,
-georeferenced, tracked trees — each labeled **alive** or **standing‑dead**, measured,
-and tracked across years. It was built for the [Gedan Lab](https://gedanlab.com/)'s
-work on coastal tree mortality and the forest‑to‑marsh transition along the
-Mid‑Atlantic coast, but the detection stack can also be applied to other forests.
+**Treedetect** turns orthomosaic drone imagery of a coastal forest into individual, georeferenced, tracked trees — each labeled **alive** or **dead**, with additional attributes such as canopy height, elevation. It was built for the [Gedan Lab](https://gedanlab.com/)'s work on coastal tree mortality and the forest‑to‑marsh transition along the Mid‑Atlantic coast, but this pipeline can also be applied to other forests and mortality events, such as fire or drought
 
-The heart of the project is the [`Treedetect`](src/Treedetect/) package: two DeepForest
-detectors (one tuned for living crowns, one for standing‑dead snags), a crop
-classifier that confirms each detection's live/dead state, a per‑tree attribute
-extractor (elevation, canopy height, distance‑to‑marsh, salinity, crown area, canopy
-greenness), and a multi‑year tracker that stitches yearly surveys into per‑tree life
-histories.
+The main usable product of this project is the [`Treedetect`](src/Treedetect/) package, which lets a user combine two custom trained [Deepforest](https://github.com/weecology/deepforest)
+models (one tuned for living crowns, one for standing‑dead snags) with a crop classifier that confirms each detection's live/dead state, resolving model overlapping predictions. There are additional tools that extract useful abiotic and biotic information (elevation, canopy height, distance‑to‑marsh, salinity, crown area, canopy
+greenness), as well a multi‑year tracker that converts yearly surveys into per‑tree tracked life histories.
 
 ---
 
@@ -21,79 +14,63 @@ histories.
 
 *Live crowns (green) and standing-dead snags (red) detected on a drone tile — Princess Anne, MD (2025).*
 
+
 ![Live (green) and standing-dead (red) crown detections on a drone tile in Milford, DE (2026)](docs/milford_neck_predictions.png)
 
 *The same dual-model detection at Milford Neck, DE (2026).*
 
+
 ![Live (green) and standing-dead (red) crown detections with semantic segmentation masks in Nassawadox, VA (2019)](docs/segmentexample.png)
 
-*Detections with SAM crown-segmentation masks — Nassawadox, VA (2019).*
+*Detections with [SAM](https://github.com/facebookresearch/segment-anything) crown-segmentation masks — Nassawadox, VA (2019).*
 
 ---
 
 ## How it works
 
-```mermaid
-flowchart LR
-    A[Drone orthomosaic<br/>GeoTIFF] --> B[Patch tiling<br/>fixed 50 m extent<br/>utils]
-    B --> C[LiveModel<br/>DeepForest]
-    B --> D[DeadModel<br/>DeepForest]
-    C --> E[Merge boxes<br/>by IoU]
-    D --> E
-    E --> F[CropModel<br/>Alive / Dead]
-    F --> G[Georeference<br/>coordref]
-    G --> H[Per-tree attributes<br/>height · elevation · marsh dist ·<br/>salinity · crown area · canopy condition]
-    H --> I[Multi-year tracking<br/>treetrack]
-    I --> J[Transition / panel data<br/>→ downstream ecology analysis]
-```
-
-1. **Tile the imagery.** [`utils.py`](src/Treedetect/utils.py)'s `patch_size_from_raster` /
+1. **Preprocessing.** [`utils.py`](src/Treedetect/utils.py)'s `patch_size_from_raster` /
    `split_raster_into_patches` read each raster's GSD and cut patches at a fixed **50 m
-   real‑world extent** (`ceil(50 / gsd)` px), so crowns reach the detector at a consistent
-   scale — no resampling of the source raster.
-2. **Detect twice.** [`liveanddeadmodels.py`](src/Treedetect/liveanddeadmodels.py) runs a
-   **LiveModel** and a **DeadModel** (two single‑class DeepForest detectors) over the
-   tile and merges their boxes. This split was necessary because class imbalances limited recall on dead trees with a combined model. 
-3. **Confirm live/dead.** A **CropModel** classifier re‑examines each detected crown
-   and assigns a stable `Alive` / `Dead` label, resolving disagreements between the Alive and Dead detectors.
+   real‑world extent** (`ceil(50 / gsd)` px), so patches are read at a consistent real-world size between training, testing, detection.
+2. **Two Models** [`liveanddeadmodels.py`](src/Treedetect/liveanddeadmodels.py) runs a **LiveModel** and a **DeadModel** (two single‑class DeepForest detectors) over the
+   tile and merges their predictions into one csv. This live/dead model split was necessary because class imbalances limited recall on dead trees in a combined model. 
+3. **Confirm live/dead.** A **CropModel** classifier is applied to the box of an overlapping live and dead prediction, keeping that of the class it determines. This resolves much of the disagreement between the Alive and Dead detectors.
 4. **Georeference & measure.** [`coordref.py`](src/Treedetect/coordref.py) maps pixel boxes
-   to real‑world coordinates; [`utils.py`](src/Treedetect/utils.py) attaches canopy height,
+   to real‑world coordinates; [`utils.py`](src/Treedetect/utils.py) can attatch canopy height,
    elevation, distance‑to‑marsh, tidal index, salinity, and crown greenness to each tree.
 5. **Track through time.** [`treetrack.py`](src/Treedetect/treetrack.py) matches the same
-   individual across yearly surveys and emits per‑tree life histories and the
-   alive→dead→fallen transition tables that feed the ecological modeling.
+   individual across yearly surveys, giving per‑tree life histories and transition tables that inform ecological modeling.
 
 ---
 
 ## The `Treedetect` package
 
 ### Detection & models
-| Module | What it does |
+| Module | Function |
 |---|---|
 | [`liveanddeadmodels.py`](src/Treedetect/liveanddeadmodels.py) | Core detection. `LiveModel` and `DeadModel` (DeepForest single‑class crown detectors), and `MortalityPrediction`, which runs both on a tile, merges boxes by IoU, and uses a `CropModel` to label each crown **Alive/Dead**. Handles training, tiled prediction, and evaluation. |
 | [`cropmodel.py`](src/Treedetect/cropmodel.py) | Builds, trains, and evaluates the **Alive/Dead crop classifier** (`CropModel`): creates train/val/test crop datasets from annotations and reports accuracy / confusion matrices. |
-| [`main.py`](src/Treedetect/main.py) | Command‑line entry point, exposed as the `treedetect` console script (`predict`, `train`, `sam`, `track`, `evaluate`). |
+| [`main.py`](src/Treedetect/main.py) | Command‑line entry point (`predict`, `train`, `sam`, `track`, `evaluate`). See CLI section. |
 
 ### Imagery preprocessing & georeferencing
-| Module | What it does |
+| Module | Function |
 |---|---|
-| [`utils.py`](src/Treedetect/utils.py) | Workhorse utilities: **raster tiling at a fixed 50 m real‑world patch extent** (`patch_size_from_raster` / `split_raster_into_patches`, `ceil(50 / gsd)` px — no resampling), Label‑Studio JSON → DeepForest CSV, CSV ↔ shapefile, alpha‑band handling, marsh/zone spatial filters, train/val splitting — **and** the per‑tree attribute pipeline below. |
-| [`coordref.py`](src/Treedetect/coordref.py) | Georeferencing: pixel bounding boxes ↔ geographic coordinates, image bounds/size, and CRS transforms. |
+| [`utils.py`](src/Treedetect/utils.py) | Main utilities: **raster tiling at a fixed 50 m real‑world patch extent** (`patch_size_from_raster` / `split_raster_into_patches`). Label‑Studio JSON → DeepForest CSV, CSV --> shapefile, ortho alpha‑band handling, marsh/zone spatial filters, train/val splitting — **and** the per‑tree attribute pipeline below. |
+| [`coordref.py`](src/Treedetect/coordref.py) | Georeferencing: pixel bounding boxes --> geographic coordinates, image bounds/size, and CRS transforms. |
 
 ### Per‑tree attribute extraction
-| Module | What it does |
+| Module | Function |
 |---|---|
-| [`utils.py`](src/Treedetect/utils.py) `preprocess()` | Chains the attribute extractors it's given rasters for — `getelevation` (DEM), `height_from_chm` (canopy height from CHM/DSM), `marsh_distance`, `add_fcc` (canopy condition) — then always adds `classify_shrub` (height → shrub vs. tree) and `z_elevation` (tidal index). Salinity is attached separately via `get_salinity` (interpolated raster). |
-| [`fcc.py`](src/Treedetect/fcc.py) | **Forest canopy condition**: a synthetic‑greenness (VDVI/NDVI‑style) index per crown, calibrated to alive trees on the tile, to grade canopy health. |
-| [`SAM.py`](src/Treedetect/SAM.py) | **Segment Anything** crown delineation — turns each box into a crown polygon and computes real‑world **crown area**. |
+| [`utils.py`](src/Treedetect/utils.py) `preprocess()` | Uses multiple attribute extractor functions at once — `getelevation` (DEM), `height_from_chm` (canopy height from CHM/DSM), `marsh_distance`, `add_fcc` (canopy condition) — then always adds `classify_shrub` (height --> shrub vs. tree) and `z_elevation` (tidal index). Salinity is attached separately via `get_salinity` (if there is an interpolated salinity raster). |
+| [`fcc.py`](src/Treedetect/fcc.py) | **Forest canopy condition**: a synthetic‑greenness cover (VDVI/NDVI‑style) index per crown, calibrated to alive trees on the tile, to grade canopy health. |
+| [`SAM.py`](src/Treedetect/SAM.py) | **Segment Anything** crown delineation — generates a segmented crown for each tree based on its bounding box. Uses earlier and lighter version of SAM then SAM3. Computes crown area in m. |
 
 ### Multi‑year tracking
-| Module | What it does |
+| Module | Function |
 |---|---|
 | [`treetrack.py`](src/Treedetect/treetrack.py) | Matches individual trees across yearly detections (IoU + IoU‑min + KDTree anchor updating), converts wide → long, diagnoses tracking quality, and exports the per‑tree observation and **transition/event tables**. Includes a recruitment filter. |
 
 ### Evaluation, diagnostics & training helpers
-| Module | What it does |
+| Module | Function |
 |---|---|
 | [`evaluate_sweep.py`](src/Treedetect/evaluate_sweep.py) | Evaluates a directory of swept model checkpoints and tabulates recall/precision. |
 | [`generate_splits.py`](src/Treedetect/generate_splits.py) | Generates repeatable random train/val splits (by image) for sweeps. |
@@ -101,28 +78,50 @@ flowchart LR
 | [`change.py`](src/Treedetect/change.py) | One‑off Label‑Studio JSON export → DeepForest annotation CSV. |
 
 ### Trained weights
-Hosted on **Hugging Face**, not in the repo (too large for git) — see
-[**Model weights**](#model-weights) for the download snippet. Two detector generations
-(`oldmodels/` for 2019–2025, `currentmodels/` for 2026) plus a shared `cropmodel`
-Alive/Dead classifier; Segment Anything is fetched separately.
+Model weights (usable model paths) are hosted on **Hugging Face** — see
+[**Model weights**](#model-weights) for information about download/use. Two detector generations
+(`oldmodels/` for 2019–2025, and an improved `currentmodels/` for 2026). Includes the `cropmodel`
+Alive/Dead classifier.
 
 ---
 
 ## Installation
 
-Uses [uv](https://docs.astral.sh/uv/) for dependency management. Python **3.12** is pinned in
-[`pyproject.toml`](pyproject.toml); uv fetches a matching interpreter automatically if you don't have one.
+### Use the package (PyPI)
+
+If you just want the tools and the `treedetect` CLI, install from PyPI:
+
+```bash
+pip install treedetect
+```
+
+Or with [uv](https://docs.astral.sh/uv/):
+
+```bash
+uv pip install treedetect      # into the currently active environment
+uv add treedetect              # add it as a dependency of your own uv project
+uv tool install treedetect     # install just the `treedetect` CLI, in its own isolated env
+```
+
+Then `import Treedetect` (note the capital **T** — the install name is `treedetect`, the import name is
+`Treedetect`) or run `treedetect --help`. Needs Python **3.12**.
+
+### Develop / reproduce the analysis
+
+To alter the code or re‑run worklfow notebooks, clone the repo and let [uv](https://docs.astral.sh/uv/)
+build the locked env. Python **3.12** is pinned in [`pyproject.toml`](pyproject.toml); uv fetches a
+matching interpreter automatically if you don't have one.
 
 ```bash
 # install uv once — https://docs.astral.sh/uv/getting-started/installation/
 #   curl -LsSf https://astral.sh/uv/install.sh | sh      # or:  brew install uv
 
-git clone <this-repo>
+git clone <https://github.com/AidanSBrown/Treedetect>
 cd Treedetect
-uv sync                       # builds .venv from uv.lock — exact, reproducible
+uv sync                       # builds .venv from uv.lock
 ```
 
-Run anything inside the project env with `uv run` (no manual activation needed):
+Run anything inside the project env with `uv run`:
 
 ```bash
 uv run python -c "import deepforest, rasterio, geopandas; print('env ok')"
@@ -137,7 +136,7 @@ Key dependencies (see [`pyproject.toml`](pyproject.toml)): `deepforest`, `segmen
 
 ## Model weights
 
-The trained weights are **not** in this repository (too large for git); they're hosted on
+The trained weights are not in this repository. They're hosted on
 **Hugging Face** at [`aidansbrown/coastaltreemodels`](https://huggingface.co/aidansbrown/coastaltreemodels). Two detector **generations** are provided so results
 are reproducible — **v1** (`oldmodels/`) was used on 2019–2025 imagery, **v2**
 (`currentmodels/`) on 2026 — with a shared crop classifier:
@@ -164,10 +163,9 @@ dead = hf_hub_download(REPO, "currentmodels/2026_deadmodel.pth")
 crop = hf_hub_download(REPO, "crop/cropmodel.ckpt")
 
 predictor = MortalityPrediction(livemodel=live, deadmodel=dead, cropmodel=crop)
-# swap in oldmodels/livemodel2.pth + oldmodels/deadmodel9.pth to reproduce 2019–2025 results
 ```
 
-Segment Anything (`sam_vit_h.pth`, for optional crown-area masks) is **not** hosted here —
+Segment Anything (`sam_vit_h.pth`, for optional crown-area masks) is not hosted here —
 get the official checkpoint from the
 [SAM repository](https://github.com/facebookresearch/segment-anything).
 
@@ -199,7 +197,7 @@ uv run treedetect track --base_dir path/to/full_data_out
 uv run treedetect evaluate --modeltype live --model models/livemodel.pth --testfile test.csv
 ```
 
-### Python API — full dual‑model + classifier prediction
+### Running the dual‑model prediction in python
 
 ```python
 from Treedetect.liveanddeadmodels import MortalityPrediction
@@ -210,7 +208,7 @@ predictor = MortalityPrediction(
     cropmodel="models/cropmodel.ckpt",
 )
 
-# Tiled prediction over a full orthomosaic → GeoDataFrame of labeled crowns
+# Tiled prediction over a full orthomosaic → Pandas df of labeled crowns
 trees = predictor.predict(tile_path="path/to/orthomosaic.tif")
 ```
 
@@ -229,6 +227,31 @@ site_id, out_path, n = process_site("pc", site_files["pc"], output_dir="tracked/
 # → writes tracked/pc_tracked_trees.csv
 ```
 
+### Geotagging trees only
+
+```python
+from Treedetect.coordref import geo_convert
+
+geotrees = geo_convert(csv = "pixel_predictions", image_path = "path/to/ortho.tif") # Note this function can take df or csv
+```
+
+### Tree tracking
+
+You can track trees across multiple years of imagery with the `track_trees` function.
+
+```python
+from Treedetect.treetrack import track_trees, convert_wide_to_long
+
+files = ["data/mn_2021.csv",
+         "data/mn_2022.csv",
+         "data/mn_2023.csv"]
+
+tracked_df = track_trees(site_prefix = "mn", yearly_files = files, iou_threshold=0.3) # --> One row per tree
+
+longdf = convert_wide_to_long(tracked_df) # --> One row per tree year for future use
+```
+See jupyter notebooks and PEP 723 files for more tutorials.
+
 ---
 
 ## Outputs
@@ -236,7 +259,7 @@ site_id, out_path, n = process_site("pc", site_files["pc"], output_dir="tracked/
 - **Per‑tree detections** — georeferenced boxes labeled `Alive` / `Dead`, with canopy
   height, elevation, tidal index (`z_elevation`), distance‑to‑marsh, salinity, crown
   area, and canopy‑condition score.
-- **Crown polygons** — SAM‑delineated crowns with real‑world area (shapefile / GeoPackage).
+- **Crown polygons** — SAM‑delineated crowns with real area (shapefile / GeoPackage).
 - **Tracked life histories & transition tables** — each individual followed across
   years, with alive→dead→fallen events (the input to the ecological modeling).
 
