@@ -10,8 +10,8 @@ from shapely.ops import nearest_points
 import geopandas as gpd
 from shapely.geometry import Polygon, Point, LineString
 import numpy as np
-from .coordref import geo_convert, get_size, minmaxbounds
-from .geometry import compute_iou, get_centroid
+from Treedetect.coordref import geo_convert, get_size, minmaxbounds
+from Treedetect.geometry import compute_iou, get_centroid
 from PIL import Image
 import zipfile
 import xml.etree.ElementTree as ET
@@ -24,7 +24,7 @@ import math
 from rasterio.windows import Window
 import pyproj
 from rasterstats import zonal_stats
-from .fcc import add_fcc_to_csv
+from Treedetect.fcc import add_fcc_to_csv
 from pathlib import Path
 
 
@@ -576,12 +576,17 @@ def z_elevation(site=str, csv_path=None, df=None):
         }
     tidal_df = pd.DataFrame(site_tidal_data)
 
-    df['site'] = site
-    combined_df = pd.merge(df, tidal_df, left_on='site', right_on='site_id', how='left')
+    df['site_id'] = site
+    combined_df = pd.merge(df, tidal_df, left_on='site_id', right_on='site_id', how='left')
 
-    combined_df['z-elevation'] = (df['elevation'] - combined_df['msl_elevation']) / (combined_df['mhw_elevation'] - combined_df['msl_elevation'])
+    # Use combined_df['elevation'], NOT df['elevation']: pd.merge returns a fresh 0..n-1 index, so
+    # subtracting df['elevation'] (which keeps the caller's original/filtered index) aligns by label
+    # and yields all-NaN whenever df was a filtered slice. That was the empty-z_elevation bug.
+    combined_df['z_elevation'] = (combined_df['elevation'] - combined_df['msl_elevation']) / \
+                                 (combined_df['mhw_elevation'] - combined_df['msl_elevation'])
 
-    combined_df.drop(columns=['site_id', 'msl_elevation', 'mhw_elevation', 'mhhw_elevation'], inplace=True)
+    # keep site_id (identity column); only drop the tidal helper columns
+    combined_df.drop(columns=['msl_elevation', 'mhw_elevation', 'mhhw_elevation'], inplace=True)
 
     return combined_df
 
@@ -905,9 +910,10 @@ def merge_all_predictions(bk=BK, D26=D26, OUT=OUT, SITES26=SITES26, DATUMS=DATUM
     print(piv.to_string())
 
 
+# df = "~/Desktop/Geospatial/2026_data/combined_2026_predictions_clean.csv"
 # df = get_salinity(srp_path='~/Downloads/Salinity_Rasters/MN_Salinity_Raster.tif',
-#                   csv_path='~/Desktop/Geospatial/Clean_Data/full_data_out/mn/mn_2025_full.csv')
-# df.to_csv('~/Desktop/Geospatial/Clean_Data/salinity_work/mn/mn_2025_full_salinity.csv', index=False)
+#                   csv_path=df)
+# df.to_csv(df, index=False)
 
 # Example usage:
 # df = preprocess(csv = '~/Desktop/Geospatial/Clean_Data/mn/mn_2025_geo_corrected.csv',
@@ -962,6 +968,34 @@ def merge_all_predictions(bk=BK, D26=D26, OUT=OUT, SITES26=SITES26, DATUMS=DATUM
 # print(f"File saved to: {output_csv}")
 
 if __name__ == "__main__":
+
+    csv = '~/Desktop/Geospatial/2026_data/combined_2026_predictions_sal_z.csv'
+    rawdf = pd.read_csv(csv)
+    print(rawdf.head())
+
+    # # take 2026 df and add individual tree salinity
+    dtm_raster_paths = {
+        'pc': '~/Desktop/Geospatial/Brownsville/pc_dtm.tif',
+        'gi': '~/Desktop/Geospatial/Goodwin_Island/gi_dtm.tif',
+        'mb': '~/Desktop/Geospatial/Monie_Bay/monie_dtm.tif',
+        'mn': '~/Desktop/Geospatial/Milford_Neck/mn_dtm.tif',
+        'ms': '~/Desktop/Geospatial/Money_Stump/ms_dtm.tif',
+    }
+
+    frames = []  # collect each site's processed slice, then concat once
+    for site_id, raster_path in dtm_raster_paths.items():
+        df = rawdf[rawdf['site_id'] == site_id].copy()
+        df = marsh_distance(marshdistpath=raster_path, df=df)   # adds 'marsh_dist'
+        df = z_elevation(site=site_id, df=df)                   # adds 'z_elevation'
+        frames.append(df)
+
+    complete_df = pd.concat(frames, ignore_index=True)
+    out_path = os.path.join(D26, "combined_2026_predictions_sal_z_dtm.csv")
+    complete_df.to_csv(out_path, index=False)
+    print(f"Saved {len(complete_df):,} rows -> {out_path}")
+    print(complete_df[['site_id', 'elevation', 'z_elevation', 'salinity', 'marsh_dist']].describe())
+    complete_df.to_csv('~/Desktop/Geospatial/2026_data/combined_2026_predictions_sal_z_dtm.csv', index=False)
+
 
     # split_raster_into_patches(input_raster_path='~/Desktop/Geospatial/Tiles/Deal_Island/Deal-Island-orthophoto.tif',
     #                           output_dir='~/Desktop/Annotations-local/Raw_Splits_new',

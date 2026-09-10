@@ -46,3 +46,6 @@ docs/hf_model_card.md
 juantests
 
 .venv/
+
+# experimental sandbox (untracked)
+tests/
