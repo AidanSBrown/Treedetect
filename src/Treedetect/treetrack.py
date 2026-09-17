@@ -355,7 +355,14 @@ def build_survival_panel(comb, output_path=None):
       - ``mortality_event`` -- Alive at start, Dead at end;
       - ``fall_event`` -- Dead at start, gone at end over a >1-year gap (a snag fell / was reclaimed).
     Start-of-interval covariates (``z_elevation``, ``salinity``, ``marsh_dist`` if present, and the
-    box-center ``x``/``y``) are kept for modeling and mapping. 
+    box-center ``x``/``y``) are kept for modeling and mapping.
+
+    Two censoring flags make the mortality rate survival-correct (a tree can only die once):
+      - ``first_death`` -- 1 on each tree's FIRST ``Alive -> Dead`` interval, else 0;
+      - ``at_risk`` -- 1 on Alive-start intervals up to and including that first death (the valid
+        risk set); 0 on post-death "resurrection" Alive intervals.
+    Mortality rates/regressions should use ``first_death`` (numerator) over ``at_risk`` exposure;
+    the raw per-interval ``mortality_event`` double-counts trees that flicker Dead->Alive->Dead.
 
     Args:
         comb: the combined long table from ``build_combined_transitions``.
@@ -387,9 +394,27 @@ def build_survival_panel(comb, output_path=None):
     panel = pd.DataFrame(rows)[['site_id', 'tree_id', 'year_start', 'year_end', 'interval_length',
                                 'start_state', 'mortality_event', 'fall_event', 'z_elevation',
                                 'salinity', 'marsh_dist', 'x', 'y']]
+
+    # --- Censor mortality at first death (survival-correct risk set) ----------------------------
+    # A tree can die (Alive -> Dead) only ONCE. A later Alive-start interval is a tracking
+    # "resurrection" (an intervening Dead -> Alive misdetection) and must not contribute a second
+    # death or extra at-risk exposure -- otherwise the mortality rate is inflated. `first_death`
+    # flags each tree's FIRST Alive -> Dead interval; `at_risk` marks the Alive-start intervals up to
+    # and including it, i.e. the valid mortality-rate risk set. All mortality-rate work should sum
+    # `first_death` over `at_risk == 1` exposure, NOT the raw `mortality_event`.
+    # `mortality_event`, `fall_event`, and the Dead-start intervals are left intact: the fall and
+    # Markov *community* models fit per-slot transitions, not individual survival, so they are
+    # unaffected by this per-tree censoring.
+    panel = panel.sort_values(['site_id', 'tree_id', 'year_start']).reset_index(drop=True)
+    fd = panel[panel.mortality_event == 1].groupby('tree_id')['year_start'].min()
+    _fd = panel['tree_id'].map(fd)
+    panel['first_death'] = ((panel.mortality_event == 1) & (panel.year_start == _fd)).astype(int)
+    panel['at_risk'] = ((panel.start_state == 'Alive') & (_fd.isna() | (panel.year_start <= _fd))).astype(int)
+
     if output_path:
         panel.to_csv(output_path, index=False)
-        print(f"Wrote {output_path}: {len(panel)} intervals")
+        print(f"Wrote {output_path}: {len(panel)} intervals "
+              f"({int(panel.first_death.sum())} first-deaths vs {int(panel.mortality_event.sum())} raw Alive->Dead)")
     return panel
 
 
