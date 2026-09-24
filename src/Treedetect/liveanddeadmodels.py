@@ -1059,19 +1059,19 @@ if __name__ == "__main__":
 
 
     # # # # Run batch of tiles # # #
-    # my_model = MortalityPrediction(livemodel='models/2026_livemodel.pth', 
-    #                                deadmodel='models/2026_deadmodel.pth', 
-    #                                cropmodel='models/cropmodel.ckpt') 
+    my_model = MortalityPrediction(livemodel='models/2026_livemodel.pth', 
+                                   deadmodel='models/2026_deadmodel.pth', 
+                                   cropmodel='models/cropmodel.ckpt') 
 
-    # tile_paths = [
-    # #      '~/Desktop/Geospatial/Tiles/Brownsville/pc_2026_ref.tif',
-    # #      '~/Desktop/Geospatial/Tiles/Monie_Bay/mb_2026_ref.tif',
-    # #      '~/Desktop/Geospatial/Tiles/Money_Stump/ms_26_ref.tif',
-    # #      '~/Desktop/Geospatial/Tiles/Milford_Neck/mn_26_ref.tif'
-    # #      '~/Desktop/Geospatial/Tiles/Goodwin_Island/gi_2026_ref.tif',
-    #        '~/Desktop/Geospatial/Tiles/Deal_Island/di_26_composite.tif',
-    # #      '~/Desktop/Geospatial/Tiles/Pocomoke/po_26_ref.tif'
-    # ]
+    tile_paths = [
+    #      '~/Desktop/Geospatial/Tiles/Brownsville/pc_2026_ref.tif',
+    #      '~/Desktop/Geospatial/Tiles/Monie_Bay/mb_2026_ref.tif',
+    #      '~/Desktop/Geospatial/Tiles/Money_Stump/ms_26_ref.tif',
+    #      '~/Desktop/Geospatial/Tiles/Milford_Neck/mn_26_ref.tif'
+    #      '~/Desktop/Geospatial/Tiles/Goodwin_Island/gi_2026_ref.tif',
+           '~/Desktop/Geospatial/Tiles/Deal_Island/di_26_composite.tif',
+    #      '~/Desktop/Geospatial/Tiles/Pocomoke/po_26_ref.tif'
+    ]
 
     # for tile_path in tile_paths:
     #     tile_name = os.path.splitext(os.path.basename(tile_path))[0]
@@ -1079,17 +1079,16 @@ if __name__ == "__main__":
     #     print(f"Processing tile: {tile_path}")
     #     print(f"Predictions will be saved to: {save_path}")
 
+        # save_path = "~/Desktop/Winter_PC/jan2026_predictions.csv"
+        # my_model.predict(tile_path="~/Desktop/Winter_PC/PC_01_2026_Refrenced.tif", 
+                        #  return_imageplot=False, 
+                        #  supress=True, 
+                        #  andsave=save_path)
 
-    #     my_model.predict(
-    #         tile_path=tile_path,
-    #         return_imageplot=False,
-    #         supress=True,
-    #         andsave=save_path)
-
-    #     output_df = c.geo_convert(
-    #         image_path=tile_path,
-    #         csv_file=save_path,
-    #     )
+        # output_df = c.geo_convert(
+        #     image_path=tile_path,
+        #     csv_file=save_path,
+        # )
 
     #     output_csv = save_path.replace('.csv', '_geospatial.csv')
     #     output_df.to_csv(output_csv, index=False)
