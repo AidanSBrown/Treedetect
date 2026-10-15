@@ -49,3 +49,6 @@ juantests
 
 # experimental sandbox (untracked)
 tests/
+
+# new 2026-model rerun (all sites, all years) — independent outputs, not tracked
+newmodelruns/

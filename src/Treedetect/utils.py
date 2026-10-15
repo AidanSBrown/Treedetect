@@ -570,9 +570,9 @@ def z_elevation(site=str, csv_path=None, df=None):
 
     site_tidal_data = {    # This df can be expanded with more sites or more climatic/abiotic variables as needed
         'site_id': ['pc', 'ms', 'mb', 'mn', 'gi'],
-        'msl_elevation': [0.077,0.112,0.112, 0.052, 0.099],
-        'mhw_elevation': [0.633,0.371,0.371, 0.772, 0.438],
-        'mhhw_elevation': [0.739,0.421,0.421,0.909,0.497],
+        'msl_elevation': [0.077,0.112,0.112, 0.065, 0.099],
+        'mhw_elevation': [0.633,0.371,0.371, 0.648, 0.438],
+        'mhhw_elevation': [0.739,0.421,0.421,0.779,0.497],
         }
     tidal_df = pd.DataFrame(site_tidal_data)
 
@@ -867,7 +867,7 @@ D26 = "~/Desktop/Geospatial/2026_data"
 OUT = "~/Desktop/Geospatial/2026_data/all_predictions_all_years.csv"
 SITES26 = ['di', 'gi', 'mb', 'mn', 'ms', 'pc', 'po']
 DATUMS = {'pc': (0.077, 0.633), 'ms': (0.112, 0.371), 'mb': (0.112, 0.371),
-          'mn': (0.052, 0.772), 'gi': (0.099, 0.438), 'di': (0.112, 0.371)}  # po: no gauge
+          'mn': (0.065, 0.648), 'gi': (0.099, 0.438), 'di': (0.112, 0.371)}  # po: no gauge
 SHRUB_H = 15.0
 
 def merge_all_predictions(bk=BK, D26=D26, OUT=OUT, SITES26=SITES26, DATUMS=DATUMS, SHRUB_H=SHRUB_H):
