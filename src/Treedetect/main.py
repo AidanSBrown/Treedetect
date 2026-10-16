@@ -5,6 +5,7 @@ Five tasks, each a subcommand (heavy deps are imported lazily inside each handle
 so `treedetect -h` stays fast):
 
   predict   tile  -> labeled crown-boxes CSV (+ optional annotated image)
+  georef    pixel boxes + tile (+ DEM / CHM / marsh rasters) -> georeferenced, attributed, filtered crowns
   train     annotations -> a trained live/dead detector (.pth)
   sam       predictions CSV + tile -> per-crown area CSV + crown-mask shapefile
   track     per-year prediction CSVs -> per-tree tracks / transition tables
@@ -41,6 +42,7 @@ def _resolve_weight(kind, path):
 def cmd_predict(args):
     """Tile -> labeled crown boxes. Weights default to the 2026 models on Hugging Face."""
     from PIL import Image
+
     from . import liveanddeadmodels as mort
 
     predictor = mort.MortalityPrediction(
@@ -63,14 +65,31 @@ def cmd_predict(args):
         print(f"{len(df)} crowns -> {out_csv}")
 
 
+def cmd_georef(args):
+    """Pixel boxes -> projected boxes with elevation, height, Z*, marsh distance, then the marsh / plot filters."""
+    from .pipeline import georeference_site_year
+
+    datums = {args.site: (args.msl, args.mhw)} if args.msl is not None and args.mhw is not None else None
+    rules = []
+    if args.marsh:
+        rules.append({"kind": "marsh", "reason": "marsh", "layer": (args.marsh, args.marsh_kind, args.marsh_value)})
+    if args.exclusions:
+        rules.append({"kind": "exclusion_from_year", "reason": "girdled", "layer": args.exclusions})
+    out = args.output or f"{args.site}_{args.year}_full.csv"
+    _kept, counts = georeference_site_year(
+        args.raw, args.image_path, args.site, args.year, dem=args.dem, chm=args.chm, dtm=args.dtm,
+        datums=datums, shrub_h=args.shrub_height, rules=rules, out_csv=out, all_csv=args.all_output)
+    print(f"{args.site} {args.year}: {counts} -> {out}")
+
+
 def cmd_train(args):
     """Train a live or dead DeepForest detector from annotation CSVs -> .pth in <output_dir>/models."""
     from . import liveanddeadmodels as mort
 
     if args.modeltype == "live":
-        Model, defaults = mort.LiveModel, dict(batch=32, epochs=20, name="livemodel", patience=5)
+        Model, defaults = mort.LiveModel, {"batch": 32, "epochs": 20, "name": "livemodel", "patience": 5}
     else:
-        Model, defaults = mort.DeadModel, dict(batch=16, epochs=50, name="deadmodel", patience=20)
+        Model, defaults = mort.DeadModel, {"batch": 16, "epochs": 50, "name": "deadmodel", "patience": 20}
 
     batch    = args.batch_size if args.batch_size is not None else defaults["batch"]
     epochs   = args.max_epochs if args.max_epochs is not None else defaults["epochs"]
@@ -79,9 +98,9 @@ def cmd_train(args):
 
     model = Model(model=args.model, workers=args.workers) if args.model else Model(workers=args.workers)
 
-    kwargs = dict(csv_annotations=args.csv_file, validation_path=args.val_file,
-                  max_epochs=epochs, run_name=run_name, output_dir=args.output_dir,
-                  patience=patience, trainingparameters={"batch_size": batch, "epochs": epochs})
+    kwargs = {"csv_annotations": args.csv_file, "validation_path": args.val_file,
+                  "max_epochs": epochs, "run_name": run_name, "output_dir": args.output_dir,
+                  "patience": patience, "trainingparameters": {"batch_size": batch, "epochs": epochs}}
     if args.modeltype == "dead":
         kwargs["train_score_thresh"] = args.train_score_thresh
 
@@ -154,6 +173,26 @@ def build_parser():
     pr.add_argument("--plot", action="store_true", help="also save an annotated image of the predictions")
     pr.add_argument("--workers", type=int, default=0, help="CPU dataloader workers (default 0)")
     pr.set_defaults(func=cmd_predict)
+
+    # georef ------------------------------------------------------------------
+    ge = sub.add_parser("georef", help="pixel boxes + tile -> georeferenced, attributed, filtered crowns CSV")
+    ge.add_argument("--raw", required=True, help="predictions CSV from `predict` (pixel xmin/ymin/xmax/ymax)")
+    ge.add_argument("--image_path", required=True, help="the orthomosaic the boxes were detected on")
+    ge.add_argument("--site", required=True, help="site id, e.g. pc")
+    ge.add_argument("--year", required=True, type=int, help="flight year")
+    ge.add_argument("--dem", help="bare-earth DEM (m) -> elevation")
+    ge.add_argument("--chm", help="canopy-height raster (CHM or floor-to-zero DSM) -> canopy_height, veg_class")
+    ge.add_argument("--dtm", help="distance-to-marsh raster (m) -> marsh_dist")
+    ge.add_argument("--msl", type=float, help="site mean sea level (m, the DEM's datum) for Z*")
+    ge.add_argument("--mhw", type=float, help="site mean high water (m) for Z*; without --msl/--mhw the built-in table is used")
+    ge.add_argument("--shrub_height", type=float, default=10.0, help="height (m) below which a crown is a shrub (default 10)")
+    ge.add_argument("--marsh", help="mapped marsh: polygon file, or a raster with --marsh_kind raster_eq --marsh_value V")
+    ge.add_argument("--marsh_kind", choices=["polygon", "raster_eq"], default="polygon")
+    ge.add_argument("--marsh_value", type=float, default=None, help="raster value meaning marsh (raster_eq)")
+    ge.add_argument("--exclusions", help="polygons with an exclu_yr field (girdling / experimental plots)")
+    ge.add_argument("--output", help="kept crowns CSV (default: {site}_{year}_full.csv)")
+    ge.add_argument("--all_output", help="optional CSV of every crown with its filter reason")
+    ge.set_defaults(func=cmd_georef)
 
     # train -------------------------------------------------------------------
     tr = sub.add_parser("train", help="train a live/dead detector -> .pth")

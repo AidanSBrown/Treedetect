@@ -370,9 +370,10 @@ def classify_shrub(csv = None, df = None, shrub_height_threshold=10):
     df['veg_class'] = 'tree'
 
     df.loc[df['canopy_height'] < shrub_height_threshold, 'veg_class'] = 'shrub'
-    df.loc[df['canopy_height'] < 0, 'veg_class'] = 'unknown'
+    df.loc[(df['canopy_height'] < 0) | df['canopy_height'].isna(), 'veg_class'] = 'unknown'
 
-    df.to_csv(csv, index=False)
+    if csv:
+        df.to_csv(csv, index=False)
     print(f"Classification complete. Threshold used: {shrub_height_threshold:.2f}m")
     return df
 
@@ -450,6 +451,12 @@ def getelevation(dem_path, df=None, csv_path=None, predictionscrs="EPSG:32618"):
     bbox_df.drop(columns=['xmin_proj', 'ymin_proj', 'xmax_proj', 'ymax_proj', 'geometry'], inplace=True, errors='ignore')
     return bbox_df
 
+def _outside(points, bounds):
+    """True for point geometries that fall outside a raster's bounds."""
+    x, y = points.geometry.x.to_numpy(), points.geometry.y.to_numpy()
+    return (x < bounds.left) | (x > bounds.right) | (y < bounds.bottom) | (y > bounds.top)
+
+
 def height_from_chm(chm_path, csv_path = None, df = None, save = False):
     """
     Extract canopy height from CHM raster for each tree in csv file
@@ -462,10 +469,7 @@ def height_from_chm(chm_path, csv_path = None, df = None, save = False):
         pd.DataFrame: Modified dataframe with canopy heights (also saves to csv_path)
     """
     try:
-        if csv_path:
-            df = pd.read_csv(csv_path)
-        else:
-            df = df
+        df = pd.read_csv(csv_path) if csv_path else df
 
         # Calculate centroids
         df['centroid_x'] = (df['xmin'] + df['xmax']) / 2
@@ -486,8 +490,13 @@ def height_from_chm(chm_path, csv_path = None, df = None, save = False):
                 gdf = gdf.to_crs(chm_crs)
 
             # Extract height statistics
-            zs = zonal_stats(gdf, chm_path, stats=['mean', 'max'])
-            df['canopy_height'] = [stat['max'] if stat['max'] is not None else 0 for stat in zs]
+            zs = zonal_stats(gdf, chm_path, stats=['max'])
+            # NaN where there is no measurement: off the raster (rasterstats pads with 0 there), on declared
+            # nodata (None), or on the float32 nodata sentinel (-3.4e38) some DSMs leak without declaring it
+            h = np.array([stat['max'] if stat['max'] is not None else np.nan for stat in zs], dtype=float)
+            h[h < -1e30] = np.nan
+            h[_outside(gdf, chm.bounds)] = np.nan
+            df['canopy_height'] = h
 
         # Cleanup and save
         df.drop(columns=['centroid_x', 'centroid_y'], inplace=True)
@@ -497,7 +506,7 @@ def height_from_chm(chm_path, csv_path = None, df = None, save = False):
         return df
 
     except Exception as e:
-        print(f"Error processing heights: {str(e)}")
+        print(f"Error processing heights: {e}")
         return None
     
 def marsh_distance(marshdistpath, csv_path = None, df = None, save = False):
@@ -513,10 +522,7 @@ def marsh_distance(marshdistpath, csv_path = None, df = None, save = False):
         pd.DataFrame: Modified dataframe with canopy heights (also saves to csv_path)
     """
     try:
-        if csv_path:
-            df = pd.read_csv(csv_path)
-        else:
-            df = df
+        df = pd.read_csv(csv_path) if csv_path else df
 
         # Calculate centroids
         df['centroid_x'] = (df['xmin'] + df['xmax']) / 2
@@ -537,8 +543,11 @@ def marsh_distance(marshdistpath, csv_path = None, df = None, save = False):
                 gdf = gdf.to_crs(chm_crs)
 
             # Extract distance statistics
-            zs = zonal_stats(gdf, marshdistpath, stats=['mean', 'max'])
-            df['marsh_dist'] = [stat['max'] if stat['max'] is not None else 0 for stat in zs]
+            zs = zonal_stats(gdf, marshdistpath, stats=['max'])
+            # NaN (not 0) where the crown is off the raster or on nodata: 0 would read as 'in the marsh'
+            d = np.array([stat['max'] if stat['max'] is not None else np.nan for stat in zs], dtype=float)
+            d[_outside(gdf, chm.bounds)] = np.nan
+            df['marsh_dist'] = d
 
         # Cleanup and save
         df.drop(columns=['centroid_x', 'centroid_y'], inplace=True)
@@ -548,25 +557,36 @@ def marsh_distance(marshdistpath, csv_path = None, df = None, save = False):
         return df
 
     except Exception as e:
-        print(f"Error processing heights: {str(e)}")
+        print(f"Error processing heights: {e}")
         return None
 
 # height_from_chm(csv_path='data/projectresults/2022gdf.csv's,chm_path='~/Desktop/QGIS_water/CHM_2022.tif') 
 
-def z_elevation(site=str, csv_path=None, df=None):
+def z_elevation(site=str, csv_path=None, df=None, datums=None):
     """
-    Add elevation data based on site name.
+    Add the tidal elevation index Z* = (elevation - MSL) / (MHW - MSL) and a ``site_id`` column.
 
     Args:
-        site (str): Site name to get tidal data
+        site (str): site id; selects the datums.
         csv_path (str): Path to CSV file (optional)
         df (pd.DataFrame): DataFrame to process (optional, but one needed).
+        datums (dict): ``{site: (MSL, MHW)}`` in the DEM's vertical datum (m NAVD88 for the Gedan Lab
+            sites). Defaults to the built-in table of the five study sites (2021-2025 means, NAVD88).
 
     Returns:
-        pd.DataFrame: DataFrame with elevation data added.
+        pd.DataFrame: a fresh-indexed copy with ``site_id`` and ``z_elevation`` added.
     """
     if csv_path:
         df = pd.read_csv(csv_path)
+
+    if datums is not None:
+        if site not in datums:
+            raise KeyError(f"no datums for site {site!r}; known: {sorted(datums)}")
+        msl, mhw = datums[site]
+        out = df.reset_index(drop=True).copy()
+        out['site_id'] = site
+        out['z_elevation'] = (out['elevation'] - msl) / (mhw - msl)
+        return out
 
     site_tidal_data = {    # This df can be expanded with more sites or more climatic/abiotic variables as needed
         'site_id': ['pc', 'ms', 'mb', 'mn', 'gi'],
@@ -590,7 +610,7 @@ def z_elevation(site=str, csv_path=None, df=None):
 
     return combined_df
 
-def preprocess(csv, chm_path = None, dtm_path = None, img_path = None, dem = None, site = None, outpath = None, shrub_height_threshold = 10):
+def preprocess(csv, chm_path = None, dtm_path = None, img_path = None, dem = None, site = None, outpath = None, shrub_height_threshold = 10, datums=None):
     """
     Preprocess the dataframe by adding all suplementary data as specified.
     
@@ -599,6 +619,7 @@ def preprocess(csv, chm_path = None, dtm_path = None, img_path = None, dem = Non
         chm (bool): Add canopy height and veg class from canopy height tif. (generate canopy heights)
         dtm (bool): add dtm from distance from marsh tif. (generate distance to marsh)
         img_path (bool): add fcc from image tif. (generate fcc) (requires rgb image)
+        datums (dict): ``{site: (MSL, MHW)}`` for Z*; default: the built-in table (see z_elevation).
     """
 
     df = pd.read_csv(csv)
@@ -617,7 +638,7 @@ def preprocess(csv, chm_path = None, dtm_path = None, img_path = None, dem = Non
         df = add_fcc_to_csv(df=df, rgb_path=img_path, output_csv=None)
 
     df = classify_shrub(df=df, shrub_height_threshold=shrub_height_threshold)
-    df = z_elevation(site=site, df=df)
+    df = z_elevation(site=site, df=df, datums=datums)
 
     if outpath:
         df.to_csv(outpath, index=False)

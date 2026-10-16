@@ -29,9 +29,8 @@ def test_height_from_chm_reads_point_value(chm):
     assert df.canopy_height.iloc[0] == pytest.approx(10.0)
 
 
-@pytest.mark.xfail(strict=True, reason="fold-in plan commit 4: height_from_chm should return NaN off the raster "
-                                        "and for undeclared float32 nodata sentinels; today it returns 0 / the sentinel")
 def test_height_from_chm_missing_is_nan(tmp_path):
+    """Off the raster, or on an undeclared float32 nodata sentinel (pc 2019/2025 DSMs): NaN, not 0 or -3.4e38."""
     arr = np.full((10, 10), 7.0, np.float32)
     arr[0, 0] = -3.4028235e38  # the pc 2019/2025 sentinel, nodata not declared
     chm = make_raster(tmp_path / "chm.tif", arr)
@@ -45,17 +44,16 @@ def test_marsh_distance_reads_point_value(tmp_path):
     assert df.marsh_dist.iloc[0] == 40.0
 
 
-@pytest.mark.xfail(strict=True, reason="fold-in plan commit 4: marsh_distance returns 0 off the raster, which reads "
-                                        "as 'in the marsh'; the rerun sampled NaN there instead")
 def test_marsh_distance_off_raster_is_nan(tmp_path):
+    """Off the raster: NaN, not 0 (0 would read as 'in the marsh')."""
     dist = make_raster(tmp_path / "dtm.tif", np.ones((10, 10), np.float32))
     df = marsh_distance(dist, df=box_df([_box_at(WEST + 999, NORTH - 999)]))
     assert np.isnan(df.marsh_dist.iloc[0])
 
 
 def test_classify_shrub_threshold():
-    df = classify_shrub(df=pd.DataFrame({"canopy_height": [12.0, 9.99, 10.0, -1.0]}))
-    assert df.veg_class.tolist() == ["tree", "shrub", "tree", "unknown"]
+    df = classify_shrub(df=pd.DataFrame({"canopy_height": [12.0, 9.99, 10.0, -1.0, np.nan]}))
+    assert df.veg_class.tolist() == ["tree", "shrub", "tree", "unknown", "unknown"]
     df = classify_shrub(df=pd.DataFrame({"canopy_height": [3.0]}), shrub_height_threshold=2)
     assert df.veg_class.tolist() == ["tree"]
 
@@ -67,6 +65,14 @@ def test_z_elevation_uses_site_datums():
     assert df.site_id.tolist() == ["mn"] * 3
     for site, (msl, mhw) in {"pc": (0.077, 0.633), "ms": (0.112, 0.371), "mb": (0.112, 0.371), "gi": (0.099, 0.438)}.items():
         assert z_elevation(site=site, df=pd.DataFrame({"elevation": [mhw]})).z_elevation.iloc[0] == pytest.approx(1.0), site
+
+
+def test_z_elevation_with_explicit_datums():
+    """datums={site: (MSL, MHW)} overrides the built-in table; unknown sites are an error, not silent NaN."""
+    df = z_elevation(site="xx", df=pd.DataFrame({"elevation": [0.5, 1.0]}, index=[7, 9]), datums={"xx": (0.0, 0.5)})
+    assert df.z_elevation.tolist() == [1.0, 2.0] and df.site_id.tolist() == ["xx", "xx"] and df.index.tolist() == [0, 1]
+    with pytest.raises(KeyError):
+        z_elevation(site="pc", df=pd.DataFrame({"elevation": [0.5]}), datums={"xx": (0.0, 0.5)})
 
 
 def test_z_elevation_on_a_filtered_slice():
