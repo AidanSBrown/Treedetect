@@ -58,3 +58,6 @@ newmodelruns/
 
 # local link to the private site data (orthomosaics, DEMs, marsh layers); scripts read TREEDETECT_GEOSPATIAL or this link
 /geospatial
+
+# supplemental appendix notebooks: kept locally, available on request, not in the public repo
+/workflow/Appendix/
