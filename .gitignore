@@ -52,3 +52,9 @@ juantests
 
 # new 2026-model rerun (all sites, all years) — independent outputs, not tracked
 newmodelruns/
+
+# per-machine Claude Code pointer to the Obsidian brain (not for the public repo)
+/CLAUDE.md
+
+# local link to the private site data (orthomosaics, DEMs, marsh layers); scripts read TREEDETECT_GEOSPATIAL or this link
+/geospatial

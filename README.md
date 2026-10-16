@@ -318,6 +318,25 @@ uv run workflow/code/pep723/figuregeneration.py   # builds an ephemeral env, run
 
 Same code as the notebooks with markdown kept as comments; handy for CI or a quick rerun.
 
+### Private site data
+
+The committed CSVs in `workflow/data/` are enough to rerun the Markov model and every figure. Steps that start
+from the rasters (detection, georeferencing, the marsh filter, rebuilding the tables from raw predictions, and
+the regional projection's land-cover steps) need the private site data: orthomosaics, DEMs, canopy-height
+rasters and marsh layers, organised by site (`Brownsville/`, `Money_Stump/`, `Monie_Bay/`, `Goodwin_Island/`,
+`Milford_Neck/`, `Site_overview/`, `Tiles/`). Point the scripts at that folder in either of two ways:
+
+```bash
+export TREEDETECT_GEOSPATIAL=/path/to/geospatial    # read by workflow/, regional_projection/ and `treedetect run`
+```
+
+```bash
+ln -s /path/to/geospatial geospatial                # or a link at the repo root (git-ignored)
+```
+
+`regional_projection/` also reads the NOAA tide-gauge dataset from a sibling checkout,
+`../noaa-midatlantic-tides`.
+
 ---
 
 ## Citation
