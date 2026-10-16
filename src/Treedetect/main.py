@@ -1,11 +1,12 @@
 """
 Treedetect command-line interface.
 
-Five tasks, each a subcommand (heavy deps are imported lazily inside each handler,
+Seven tasks, each a subcommand (heavy deps are imported lazily inside each handler,
 so `treedetect -h` stays fast):
 
   predict   tile  -> labeled crown-boxes CSV (+ optional annotated image)
   georef    pixel boxes + tile (+ DEM / CHM / marsh rasters) -> georeferenced, attributed, filtered crowns
+  run       a whole multi-site, multi-year run from one TOML config (predict -> georef -> track)
   train     annotations -> a trained live/dead detector (.pth)
   sam       predictions CSV + tile -> per-crown area CSV + crown-mask shapefile
   track     per-year prediction CSVs -> per-tree tracks / transition tables
@@ -15,10 +16,8 @@ Run `treedetect <command> -h` for the arguments of each.
 """
 import argparse
 import os
-from pathlib import Path
 
-REPO_ROOT = Path(__file__).resolve().parents[2]          # repo root (src/Treedetect/main.py -> ../../)
-DEFAULT_SAM = str(REPO_ROOT / "models" / "sam_vit_h.pth")
+DEFAULT_SAM = "models/sam_vit_h.pth"                      # relative to the working directory
 
 # Detector + crop-classifier weights on Hugging Face (used when paths aren't given to `predict`)
 HF_REPO = "aidansbrown/coastaltreemodels"
@@ -80,6 +79,59 @@ def cmd_georef(args):
         args.raw, args.image_path, args.site, args.year, dem=args.dem, chm=args.chm, dtm=args.dtm,
         datums=datums, shrub_h=args.shrub_height, rules=rules, out_csv=out, all_csv=args.all_output)
     print(f"{args.site} {args.year}: {counts} -> {out}")
+
+
+def cmd_run(args):
+    """predict -> georef -> track for every flight in a run config (see Treedetect.runconfig)."""
+    from .runconfig import load_run
+
+    run = load_run(args.config)
+    steps = [s.strip() for s in args.steps.split(",")]
+    only = set(args.only or [])
+    flights = [f for f in run.flights if not only or f"{f['site']}_{f['year']}" in only]
+    print(f"{len(flights)} flights, steps {steps}, outputs under {run.out}")
+
+    if "predict" in steps:
+        from . import liveanddeadmodels as mort
+
+        predictor = mort.MortalityPrediction(
+            livemodel=_resolve_weight("live", run.models.get("live")),
+            deadmodel=_resolve_weight("dead", run.models.get("dead")),
+            cropmodel=_resolve_weight("crop", run.models.get("crop")), workers=args.workers)
+        for f in flights:
+            out = run.raw_csv(f["site"], f["year"])
+            if os.path.exists(out) and not args.force:
+                print(f"{f['site']} {f['year']}: {out} exists, skipped (--force to redo)")
+                continue
+            os.makedirs(os.path.dirname(out), exist_ok=True)
+            df = predictor.predict(tile_path=f["ortho"], return_imageplot=False)
+            df.assign(site=f["site"], data_year=f["year"], tile=f["ortho"]).to_csv(out, index=False)
+            print(f"{f['site']} {f['year']}: {len(df)} crowns -> {out}")
+
+    if "georef" in steps:
+        from .pipeline import run_site_years
+
+        jobs = [j for j in run.georef_jobs(flights) if os.path.exists(j["raw"])]
+        missing = len(flights) - len(jobs)
+        if missing:
+            print(f"{missing} flight(s) have no raw predictions yet; run the predict step first")
+        log = run_site_years(jobs, workers=args.workers or 4)
+        print(log.to_string(index=False))
+        os.makedirs(run.out, exist_ok=True)
+        log.to_csv(os.path.join(run.out, "georef_log.csv"), index=False)
+
+    if "track" in steps:
+        from . import treetrack
+
+        base = os.path.join(run.out, "predictions", "full")
+        site_files = treetrack.discover_site_files(base) if os.path.isdir(base) else {}
+        os.makedirs(run.tracked_dir(), exist_ok=True)
+        for site, files in sorted(site_files.items()):
+            if len(files) < 2:
+                print(f"{site}: {len(files)} year(s), nothing to track")
+                continue
+            site_id, out_path, n = treetrack.process_site(site, files, run.tracked_dir())
+            print(f"{site_id}: {n} tracked rows -> {out_path}")
 
 
 def cmd_train(args):
@@ -194,6 +246,15 @@ def build_parser():
     ge.add_argument("--all_output", help="optional CSV of every crown with its filter reason")
     ge.set_defaults(func=cmd_georef)
 
+    # run ---------------------------------------------------------------------
+    rn = sub.add_parser("run", help="predict -> georef -> track for every flight in a TOML run config")
+    rn.add_argument("--config", required=True, help="run config (start from config/sites_template.toml)")
+    rn.add_argument("--steps", default="predict,georef,track", help="comma-separated subset of predict,georef,track")
+    rn.add_argument("--only", nargs="*", help="restrict to these flights, e.g. pc_2025 mn_2026")
+    rn.add_argument("--workers", type=int, default=0, help="dataloader workers for predict; processes for georef (default 4)")
+    rn.add_argument("--force", action="store_true", help="redo predictions that already exist")
+    rn.set_defaults(func=cmd_run)
+
     # train -------------------------------------------------------------------
     tr = sub.add_parser("train", help="train a live/dead detector -> .pth")
     tr.add_argument("--modeltype", choices=["live", "dead"], default="live")
@@ -213,7 +274,8 @@ def build_parser():
     sa = sub.add_parser("sam", help="predictions CSV + tile -> crown areas + mask shapefile")
     sa.add_argument("--csv_path", required=True, help="predictions CSV (xmin/ymin/xmax/ymax boxes)")
     sa.add_argument("--image_path", required=True, help="orthomosaic tile the boxes came from")
-    sa.add_argument("--model_path", default=DEFAULT_SAM, help=f"SAM checkpoint (default: {DEFAULT_SAM})")
+    sa.add_argument("--model_path", default=DEFAULT_SAM,
+                    help=f"SAM checkpoint from the official repo (default: {DEFAULT_SAM}, relative to the working directory)")
     sa.add_argument("--model_type", default="vit_h", help="SAM architecture (default vit_h)")
     sa.add_argument("--shapefile_outpath", help="crown-mask shapefile out (default: <csv>_crowns.shp)")
     sa.add_argument("--context_buffer", type=float, default=2.0, help="metres of context around each box (default 2.0)")

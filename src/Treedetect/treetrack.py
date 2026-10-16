@@ -178,9 +178,11 @@ def convert_wide_to_long(df):
         # Create a subset for this year
         subset = df[base_cols + year_cols].copy()
         
-        # Rename columns: remove suffix (e.g., 'label_2019' -> 'label')
+        # Rename columns: remove suffix (e.g. 'label_2019' -> 'label'); a per-year copy of a base column
+        # (e.g. site_id_2019 when the yearly files already carry site_id) is dropped, not duplicated
         rename_map = {col: col.replace(suffix, '') for col in year_cols}
-        subset = subset.rename(columns=rename_map)
+        subset = subset.drop(columns=[c for c, new in rename_map.items() if new in base_cols])
+        subset = subset.rename(columns={c: n for c, n in rename_map.items() if n not in base_cols})
         
         # Add explicit year column
         subset['year'] = year

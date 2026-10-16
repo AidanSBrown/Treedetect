@@ -35,8 +35,10 @@ def test_georeference_site_year(inputs, tmp_path):
     assert row.elevation == 3.0                                       # DEM row 3 at y = NORTH - 6 (2 m pixels)
     assert row.canopy_height == pytest.approx(10.5)                   # CHM col 42 / 4
     assert row.veg_class == "tree" and row.z_elevation == pytest.approx(1.5) and row.marsh_dist == 25.0
-    assert (row.site, row.site_id, row.data_year) == ("aa", "aa", 2025)
-    assert "tile" not in kept.columns                                  # only the box columns are carried over
+    assert (row.site, row.data_year) == ("aa", 2025)
+    assert "tile" not in kept.columns and "site_id" not in kept.columns   # box columns only; site_id is the tracker's
+    assert list(kept.columns) == ["xmin", "ymin", "xmax", "ymax", "label", "score", "elevation", "canopy_height",
+                                  "veg_class", "z_elevation", "marsh_dist", "site", "data_year"]
     on_disk = pd.read_csv(out)
     assert list(on_disk.columns) == list(kept.columns) and "reason" not in on_disk.columns
     assert pd.read_csv(tmp_path / "all.csv").reason.fillna("").tolist() == ["", "marsh"]  # "" round-trips as NaN
@@ -45,7 +47,7 @@ def test_georeference_site_year(inputs, tmp_path):
 def test_without_rasters_or_datums(inputs):
     kept, counts = georeference_site_year(inputs["raw"], inputs["tile"], "zz", 2025, datums={"aa": (0.0, 2.0)})
     assert counts == {"kept": 2} and "elevation" not in kept.columns
-    assert kept.z_elevation.isna().all() and kept.marsh_dist.isna().all() and kept.site_id.tolist() == ["zz", "zz"]
+    assert kept.z_elevation.isna().all() and kept.marsh_dist.isna().all() and kept.site.tolist() == ["zz", "zz"]
 
 
 def test_run_site_years_serial_and_parallel(inputs):

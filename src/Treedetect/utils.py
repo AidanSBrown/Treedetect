@@ -588,13 +588,11 @@ def z_elevation(site=str, csv_path=None, df=None, datums=None):
         out['z_elevation'] = (out['elevation'] - msl) / (mhw - msl)
         return out
 
-    site_tidal_data = {    # This df can be expanded with more sites or more climatic/abiotic variables as needed
-        'site_id': ['pc', 'ms', 'mb', 'mn', 'gi'],
-        'msl_elevation': [0.077,0.112,0.112, 0.065, 0.099],
-        'mhw_elevation': [0.633,0.371,0.371, 0.648, 0.438],
-        'mhhw_elevation': [0.739,0.421,0.421,0.779,0.497],
-        }
-    tidal_df = pd.DataFrame(site_tidal_data)
+    from Treedetect.sites import DATUMS, MHHW   # the one copy of the study-site datums
+    tidal_df = pd.DataFrame({'site_id': list(MHHW),
+                             'msl_elevation': [DATUMS[k][0] for k in MHHW],
+                             'mhw_elevation': [DATUMS[k][1] for k in MHHW],
+                             'mhhw_elevation': [MHHW[k] for k in MHHW]})
 
     df['site_id'] = site
     combined_df = pd.merge(df, tidal_df, left_on='site_id', right_on='site_id', how='left')

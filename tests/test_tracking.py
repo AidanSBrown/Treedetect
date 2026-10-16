@@ -47,6 +47,14 @@ def test_convert_wide_to_long_cleans_names():
     assert long.year.tolist() == [2019] and long.label.tolist() == ["Alive"] and long.z_elevation.tolist() == [1.5]
 
 
+def test_convert_wide_to_long_drops_per_year_copies_of_base_columns():
+    """Yearly files that already carry site_id (e.g. from utils.z_elevation) must not yield a duplicate column."""
+    wide = pd.DataFrame({"tree_id": ["s_0"], "site_id": ["s"], "label_2019": ["Alive"], "site_id_2019": ["s"],
+                         "label_2020": ["Dead"], "site_id_2020": ["s"]})
+    long = convert_wide_to_long(wide)
+    assert long.columns.tolist() == ["tree_id", "site_id", "label", "year"] and long.year.tolist() == [2019, 2020]
+
+
 def test_discover_site_files_layouts(tmp_path):
     for name in ("pc_2019.csv", "pc_2020_full.csv", "notes.txt"):
         (tmp_path / name).touch()

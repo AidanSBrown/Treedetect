@@ -56,3 +56,45 @@ def test_module_entry_point():
     r = subprocess.run([sys.executable, "-m", "Treedetect.main", "-h"], capture_output=True, text=True, check=False,
                        env={"PYTHONPATH": str(REPO / "src"), "PYTHONDONTWRITEBYTECODE": "1", "PATH": "/usr/bin:/bin"})
     assert r.returncode == 0 and "predict" in r.stdout
+
+
+def test_run_georef_and_track_from_config(tmp_path, rgb_tile, dem, monkeypatch, capsys):
+    """`treedetect run --steps georef,track` on a two-flight config with raw predictions already in place."""
+    from conftest import box_df
+    out = tmp_path / "out"
+    for year in (2024, 2025):
+        raw = out / "predictions" / "raw" / f"aa_{year}_raw.csv"
+        raw.parent.mkdir(parents=True, exist_ok=True)
+        box_df([(40, 10, 44, 14), (60, 30, 64, 34)], label=["Alive", "Dead"], score=0.9).to_csv(raw, index=False)
+    cfg = tmp_path / "sites.toml"
+    cfg.write_text(f'''
+[paths]
+geo = "{tmp_path}"
+out = "{out}"
+[sites.aa]
+datums = [0.0, 2.0]
+dem = "{dem}"
+[[flights]]
+site = "aa"
+year = 2024
+ortho = "{rgb_tile}"
+[[flights]]
+site = "aa"
+year = 2025
+ortho = "{rgb_tile}"
+''')
+    monkeypatch.setattr(sys, "argv", ["treedetect", "run", "--config", str(cfg), "--steps", "georef,track", "--workers", "1"])
+    main()
+    full = pd.read_csv(out / "predictions" / "full" / "aa" / "aa_2025_full.csv")
+    assert len(full) == 2 and full.z_elevation.round(3).tolist() == [1.5, 4.0]   # DEM rows 3 and 8, datums (0, 2)
+    tracked = pd.read_csv(out / "tracked" / "aa_tracked_trees.csv")
+    assert tracked.tree_id.nunique() == 2 and len(tracked) == 4           # both crowns matched across the two years
+    assert (out / "georef_log.csv").exists() and "tracked rows" in capsys.readouterr().out
+
+
+def test_configs_ship_inside_the_package():
+    """The DeepForest configs load from the installed package, not from a repo-relative path."""
+    import os
+
+    from Treedetect.liveanddeadmodels import _cfg
+    assert os.path.exists(_cfg("livemodelconfig.yml")) and "Treedetect" in _cfg("deadmodelconfig.yml")

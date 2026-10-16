@@ -50,13 +50,12 @@ def get_transform(augment):
 dataset.get_transform = get_transform
 
 
-from pathlib import Path as _Path
-_CONFIG_DIR = _Path(__file__).resolve().parents[2] / "config"   # repo-root/config, independent of cwd
+from importlib.resources import files as _files
 
 
 def _cfg(name):
-    """Absolute path to a deepforest config in the repo's config/ dir (works from any cwd)."""
-    return str(_CONFIG_DIR / name)
+    """Absolute path to a DeepForest config shipped inside the package (Treedetect/config/), from any cwd."""
+    return str(_files("Treedetect").joinpath("config", name))
 
 
 class LiveModel():

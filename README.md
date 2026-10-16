@@ -49,13 +49,18 @@ greenness), as well a multi‑year tracker that converts yearly surveys into per
 |---|---|
 | [`liveanddeadmodels.py`](src/Treedetect/liveanddeadmodels.py) | Core detection. `LiveModel` and `DeadModel` (DeepForest single‑class crown detectors), and `MortalityPrediction`, which runs both on a tile, merges boxes by IoU, and uses a `CropModel` to label each crown **Alive/Dead**. Handles training, tiled prediction, and evaluation. |
 | [`cropmodel.py`](src/Treedetect/cropmodel.py) | Builds, trains, and evaluates the **Alive/Dead crop classifier** (`CropModel`): creates train/val/test crop datasets from annotations and reports accuracy / confusion matrices. |
-| [`main.py`](src/Treedetect/main.py) | Command‑line entry point (`predict`, `train`, `sam`, `track`, `evaluate`). See CLI section. |
+| [`main.py`](src/Treedetect/main.py) | Command‑line entry point (`predict`, `georef`, `run`, `train`, `sam`, `track`, `evaluate`). See CLI section. |
+| [`config/`](src/Treedetect/config/) | The DeepForest configs of the live and dead detectors (score threshold 0.3), shipped inside the package. |
 
 ### Imagery preprocessing & georeferencing
 | Module | Function |
 |---|---|
 | [`utils.py`](src/Treedetect/utils.py) | Main utilities: **raster tiling at a fixed 50 m real‑world patch extent** (`patch_size_from_raster` / `split_raster_into_patches`). Label‑Studio JSON → DeepForest CSV, CSV --> shapefile, ortho alpha‑band handling, marsh/zone spatial filters, train/val splitting — **and** the per‑tree attribute pipeline below. |
 | [`coordref.py`](src/Treedetect/coordref.py) | Georeferencing: pixel bounding boxes --> geographic coordinates, image bounds/size, and CRS transforms. |
+| [`filters.py`](src/Treedetect/filters.py) | Per‑detection filters applied before tracking, as an ordered list of rules: whole‑box marsh (polygon or raster layer), girdled / experimental plots from a year, crowns inside drawn areas, boxes deleted in a manual review and their earlier‑year detections. |
+| [`pipeline.py`](src/Treedetect/pipeline.py) | `georeference_site_year`: one flight from raw pixel boxes to a georeferenced, attributed, filtered crown table (the step between `predict` and `track`); `run_site_years` runs flights in parallel. |
+| [`runconfig.py`](src/Treedetect/runconfig.py) | Reads a TOML run config (sites, datums, rasters, marsh layers, flights, extra rules) for `treedetect run`; template in [`config/sites_template.toml`](config/sites_template.toml). |
+| [`sites.py`](src/Treedetect/sites.py) | The study sites' tidal datums (NAVD88) and site‑max salinity, the one copy used by `z_elevation`. |
 
 ### Per‑tree attribute extraction
 | Module | Function |
@@ -190,8 +195,16 @@ uv run treedetect train --modeltype dead --csv_file train_dead.csv --val_file va
 # Crown areas + mask shapefile for a predictions CSV (SAM)
 uv run treedetect sam --csv_path predictions.csv --image_path tile.tif
 
+# Georeference one flight's predictions and attach elevation, height, Z*, marsh distance, then filter
+uv run treedetect georef --raw tile_predictions.csv --image_path tile.tif --site pc --year 2025 \
+    --dem pc_dem.tif --chm pc_2025_dsm.tif --dtm pc_dtm.tif --msl 0.077 --mhw 0.633 \
+    --marsh pc_marsh.shp --exclusions exclusions.shp --output pc_2025_full.csv
+
 # Track trees across years ({site}_YYYY_full.csv under each site subfolder)
 uv run treedetect track --base_dir path/to/full_data_out
+
+# The whole thing for many sites and years from one config (copy config/sites_template.toml)
+uv run treedetect run --config sites.toml --steps predict,georef,track
 
 # Box recall / precision of a detector against test annotations
 uv run treedetect evaluate --modeltype live --model models/livemodel.pth --testfile test.csv
