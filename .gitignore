@@ -20,9 +20,9 @@ logs/*
 *.json
 *.txt
 
-# keep README/docs images (override the *.png rule above)
+# keep README/docs images
 !docs/
-!docs/*.png
+!docs/*.jpg
 
 # keep the workflow analysis data so the datageneration notebook reproduces the Markov chain
 !workflow/data/yearly/*.csv

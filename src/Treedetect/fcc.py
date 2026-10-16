@@ -1,14 +1,11 @@
+import matplotlib.patches as patches
+import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import rasterio
-from rasterio.mask import mask
 from rasterio.enums import Resampling
-import geopandas as gpd
-from shapely.geometry import box
-import matplotlib.pyplot as plt
-from rasterio.windows import from_bounds
 from rasterio.windows import Window
-import matplotlib.patches as patches
+
 
 def tile_spec_calibration(df, src, box_scale=0.6, percentile=75):
     """
@@ -59,10 +56,7 @@ def add_fcc_to_csv(rgb_path, csv = None, df = None, box_scale=0.6, percentile=70
         thresh_factor (float): Factor to derive adaptive threshold.
         output_csv (str): Optional path to save the updated CSV.
     """
-    if csv:
-        df = pd.read_csv(csv)
-    else:
-        df = df
+    df = pd.read_csv(csv) if csv else df
         
     with rasterio.open(rgb_path) as src:
         # 1. TILE CALIBRATION
@@ -136,8 +130,6 @@ def add_fcc_to_csv(rgb_path, csv = None, df = None, box_scale=0.6, percentile=70
     return df
 
 # User example:
-# csv = "~/Desktop/Geospatial/Clean_Data/pc/pc_2019_final.csv"
-# ortho = "~/Desktop/Geospatial/Tiles/Brownsville/Sep_2019_ref_3.tif"
 # add_fcc_to_csv(csv, ortho, box_scale=0.6, percentile=70, thresh_factor=0.45)
 
 
@@ -155,8 +147,9 @@ def plot_tree_health_comparison(csv_path, rgb_path, num_samples=6, box_scale=0.6
         samples = valid_df.sample(n=min(num_samples, len(valid_df)))
         
         # 5 Panels: RGB | VDVI Heatmap | Spectral Signature (Histogram) | Binary Mask | Score
-        fig, axes = plt.subplots(len(samples), 5, figsize=(25, 5 * len(samples)))
-        if len(samples) == 1: axes = np.expand_dims(axes, axis=0)
+        _fig, axes = plt.subplots(len(samples), 5, figsize=(25, 5 * len(samples)))
+        if len(samples) == 1:
+            axes = np.expand_dims(axes, axis=0)
 
         for i, (idx, row) in enumerate(samples.iterrows()):
             try:
@@ -203,7 +196,8 @@ def plot_tree_health_comparison(csv_path, rgb_path, num_samples=6, box_scale=0.6
                 axes[i, 2].axvline(adaptive_threshold, color='red', linestyle='--', linewidth=2, label='Threshold')
                 axes[i, 2].set_title("Spectral Signature")
                 axes[i, 2].set_xlabel("VDVI Value")
-                if i == 0: axes[i, 2].legend(fontsize='small')
+                if i == 0:
+                    axes[i, 2].legend(fontsize='small')
 
                 # --- PANEL 4: BINARY MASK ---
                 axes[i, 3].imshow(live_mask, cmap='Greens')
@@ -225,8 +219,6 @@ def plot_tree_health_comparison(csv_path, rgb_path, num_samples=6, box_scale=0.6
     print("Spectral diagnostic saved.")
 
 
-# csv = "~/Desktop/Geospatial/Clean_Data/pc/pc_2025_final.csv"
-# ortho = "~/Desktop/Geospatial/Tiles/Brownsville/Brownsville_2025__final_ref.tif"
 # # add_fcc_to_csv(csv, ortho, chm)
 # plot_tree_health_comparison(csv, ortho)
 
@@ -300,5 +292,4 @@ def visualize_synthetic_ndvi(rgb_tile_path, output_path="health_overview.png", d
         print(f"Spectral health overview saved to: {output_path}")
 
 # Example usage:
-# rgb_tile = "~/Desktop/Annotations-local/testingdata/Monie_2025_5.png"
 # visualize_synthetic_ndvi(rgb_tile, downsample_factor=1)

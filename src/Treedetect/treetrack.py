@@ -461,7 +461,6 @@ def diagnose_tracking(df_long):
 
 # --- USAGE EXAMPLE ---
 # Load your wide CSV
-# df_wide = pd.read_csv('~/Desktop/Geospatial/Clean_Data/salinity_work/mn_tracked_trees_salinity.csv')
 
 # # # # 1. Convert
 # df_long = convert_wide_to_long(df_wide)
@@ -470,19 +469,12 @@ def diagnose_tracking(df_long):
 # matrix = diagnose_tracking(df_long)
 
 # # # 3. Save for the Transition Script
-# df_long.to_csv('~/Desktop/Geospatial/Clean_Data/salinity_work/mn_tracked_salinity_long.csv', index=False)
 
 # # combine long files for all sites into one master file for transition analysis
 # files = [
-#     '~/Desktop/Geospatial/Clean_Data/salinity_work/gi_tracked_salinity_long.csv',
-#     '~/Desktop/Geospatial/Clean_Data/salinity_work/mn_tracked_salinity_long.csv',
-#     '~/Desktop/Geospatial/Clean_Data/salinity_work/pc_tracked_salinity_long.csv',
-#     '~/Desktop/Geospatial/Clean_Data/salinity_work/mb_tracked_salinity_long.csv',
-#     '~/Desktop/Geospatial/Clean_Data/salinity_work/ms_tracked_salinity_long.csv'
 # ]
 
 # df = pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
-# df.to_csv('~/Desktop/Geospatial/Clean_Data/salinity_work/combined_transitions_data.csv', index=False)
 
 # NOTE: Main execution (loading, recruitment detection, event ratcheting, and
 # exports) lives at the bottom of this file, after all helper functions

@@ -1,31 +1,23 @@
 # from deepforest.utilities import boxes_to_shapefile
+import json
+import math
 import os
 import shutil
-import cv2
-import json
-from albumentations.pytorch import ToTensorV2
-import albumentations as A
-# from Treedetect.classes import InputTraining
-from shapely.ops import nearest_points
-import geopandas as gpd
-from shapely.geometry import Polygon, Point, LineString
-import numpy as np
-from Treedetect.coordref import geo_convert, get_size, minmaxbounds
-from Treedetect.geometry import compute_iou, get_centroid
-from PIL import Image
-import zipfile
-import xml.etree.ElementTree as ET
-import pandas as pd
-from shapely.geometry import box
-import matplotlib.pyplot as plt
-from pyproj import CRS
-import rasterio
-import math
-from rasterio.windows import Window
-import pyproj
-from rasterstats import zonal_stats
-from Treedetect.fcc import add_fcc_to_csv
 from pathlib import Path
+
+import geopandas as gpd
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import pyproj
+import rasterio
+from PIL import Image
+from rasterio.windows import Window
+from rasterstats import zonal_stats
+from shapely.geometry import box
+
+# from Treedetect.classes import InputTraining
+from Treedetect.fcc import add_fcc_to_csv
 
 
 def find_repo_root(marker="pyproject.toml", start=None):
@@ -148,7 +140,7 @@ def ls_json_to_deepforest(json_path: str, output_csv_path: str) -> pd.DataFrame:
     Parses a Label Studio JSON export into a DeepForest-compliant CSV.
     Converts relative percentage coordinates to absolute pixel values.
     """
-    with open(json_path, 'r') as file:
+    with open(json_path) as file:
         data = json.load(file)
 
     rows = []
@@ -223,10 +215,7 @@ def removemarsh(marshshp, tile_path, csv=None, df=None, plotverify=False):
     """
 
     # Load tree predictions (assuming you have a CSV file with coordinates)
-    if csv:
-        df_predictions = pd.read_csv(csv)
-    else:
-        df_predictions = df
+    df_predictions = pd.read_csv(csv) if csv else df
 
     bbox_cols = ['xmin', 'ymin', 'xmax', 'ymax']
     df_predictions = df_predictions.dropna(subset=bbox_cols).copy()
@@ -261,7 +250,6 @@ def removemarsh(marshshp, tile_path, csv=None, df=None, plotverify=False):
     filtered_predictions = filtered_predictions.drop(columns=['geometry', 'flipymin', 'flipymax'], errors='ignore')
     return filtered_predictions
 
-# csv = '~/Desktop/Geospatial/Clean_Data/pc/pc_2019_final.csv'
 
 def predictionsinzone(zoneshp, csv=None, df_predictions = None, plotverify=False):
     """
@@ -302,10 +290,7 @@ def csvannotoshp(csv_path=None,
                  image_path=None, 
                  flip_y=False):
     """"Specify image_path if needing to flip bounds when using QGIS"""
-    if csv_path:
-        csv = pd.read_csv(csv_path)
-    else:
-        csv = df
+    csv = pd.read_csv(csv_path) if csv_path else df
 
     csv = csv.dropna(subset=['xmin', 'ymin', 'xmax', 'ymax'])
 
@@ -327,16 +312,12 @@ def csvannotoshp(csv_path=None,
     gdf.to_file(filename=output_path, driver='ESRI Shapefile')
 
 # # # # Convert shapefile to csv # # # #
-# input_shp = "~/Desktop/Geospatial/Clean_Data/shapefiles/mb/mb_2025.shp"
-# output_csv = "~/Desktop/Geospatial/Clean_Data/mb/mb_2025_final.csv"
 
 # gdf = gpd.read_file(input_shp)
 # gdf.drop(columns='geometry').to_csv(output_csv, index=False)
 # print(f"File saved to: {output_csv}")
 
 
-# marsh_distance("data/projectresults/2022gdf.csv", "~/Desktop/QGIS_water/juncus.shp",
-#                                      image_path='~/Desktop/Annolog/Tiles/Jun_2022.tif')
 
 
 def patch_size_from_raster(raster_path):
@@ -357,7 +338,6 @@ def patch_size_from_raster(raster_path):
         return patch_size_px
 
 
-# patch_size_from_raster('~/Desktop/DJI_20250729160624_0976_D.JPG')
 
 def classify_shrub(csv = None, df = None, shrub_height_threshold=10):
     """
@@ -377,17 +357,13 @@ def classify_shrub(csv = None, df = None, shrub_height_threshold=10):
     print(f"Classification complete. Threshold used: {shrub_height_threshold:.2f}m")
     return df
 
-# classify_shrub('~/Desktop/Geospatial/Clean_Data/pc/pc_2019_final.csv', shrub_height_threshold=0.4)
 
 
 def getelevation(dem_path, df=None, csv_path=None, predictionscrs="EPSG:32618"):
     """
     Get and append elevations for a tree from DEM file.
     """
-    if csv_path:
-        bbox_df = pd.read_csv(csv_path)
-    else:
-        bbox_df = df.copy()  # Use copy to avoid setting-with-copy warnings
+    bbox_df = pd.read_csv(csv_path) if csv_path else df.copy()   # copy: no setting-with-copy warnings
 
     demcrs = rasterio.open(dem_path).crs.to_string()
     print(f"DEM CRS: {demcrs}, Predictions CRS: {predictionscrs}")
@@ -433,7 +409,7 @@ def getelevation(dem_path, df=None, csv_path=None, predictionscrs="EPSG:32618"):
                     val = float(elevation[0, 0])
                     return val if val != dem.nodata else np.nan
                 return np.nan
-            except Exception as e:
+            except Exception:
                 # Graceful handling for out-of-bounds coordinate math
                 return np.nan
 
@@ -560,7 +536,6 @@ def marsh_distance(marshdistpath, csv_path = None, df = None, save = False):
         print(f"Error processing heights: {e}")
         return None
 
-# height_from_chm(csv_path='data/projectresults/2022gdf.csv's,chm_path='~/Desktop/QGIS_water/CHM_2022.tif') 
 
 def z_elevation(site=str, csv_path=None, df=None, datums=None):
     """
@@ -588,7 +563,7 @@ def z_elevation(site=str, csv_path=None, df=None, datums=None):
         out['z_elevation'] = (out['elevation'] - msl) / (mhw - msl)
         return out
 
-    from Treedetect.sites import DATUMS, MHHW   # the one copy of the study-site datums
+    from Treedetect.sites import DATUMS, MHHW  # the one copy of the study-site datums
     tidal_df = pd.DataFrame({'site_id': list(MHHW),
                              'msl_elevation': [DATUMS[k][0] for k in MHHW],
                              'mhw_elevation': [DATUMS[k][1] for k in MHHW],
@@ -662,10 +637,7 @@ def get_salinity(srp_path, df=None, csv_path=None, predictions_crs="EPSG:32618")
         pd.DataFrame: The dataframe with a new 'salinity' column.
     """
     # 1. Load Data
-    if csv_path:
-        bbox_df = pd.read_csv(csv_path)
-    else:
-        bbox_df = df.copy() # Operate on a copy to avoid SettingWithCopy warnings
+    bbox_df = pd.read_csv(csv_path) if csv_path else df.copy()   # copy: no setting-with-copy warnings
 
     # 2. Check CRS and Initialize Transformer
     with rasterio.open(srp_path) as src:
@@ -880,163 +852,3 @@ def merge_annotations(old_csv, new_csv, output_csv=None, dry_run=False):
 
     merged.to_csv(output_csv, index=False)
     return merged
-
-BK = "~/Desktop/Geospatial/Clean_Data/full_data_out/old/combined_full_data_backup.csv"
-D26 = "~/Desktop/Geospatial/2026_data"
-OUT = "~/Desktop/Geospatial/2026_data/all_predictions_all_years.csv"
-SITES26 = ['di', 'gi', 'mb', 'mn', 'ms', 'pc', 'po']
-DATUMS = {'pc': (0.077, 0.633), 'ms': (0.112, 0.371), 'mb': (0.112, 0.371),
-          'mn': (0.065, 0.648), 'gi': (0.099, 0.438), 'di': (0.112, 0.371)}  # po: no gauge
-SHRUB_H = 15.0
-
-def merge_all_predictions(bk=BK, D26=D26, OUT=OUT, SITES26=SITES26, DATUMS=DATUMS, SHRUB_H=SHRUB_H):
-    # --- backup (pre-2026, already has attributes + data_year) ---
-    bk = pd.read_csv(BK)
-    bk['label'] = bk['label'].astype(str).str.strip().str.title()
-
-    # --- 2026 finals ---
-    rows26 = []
-    for s in SITES26:
-        d = pd.read_csv(os.path.join(D26, f"{s}_2026_final.csv"))
-        d['site_id'] = s
-        d['site'] = s
-        d['data_year'] = 2026
-        d['label'] = d['label'].astype(str).str.strip().str.title()
-        # clip nodata sentinels
-        d.loc[~d['canopy_height'].between(-1, 70), 'canopy_height'] = np.nan
-        d.loc[~d['elevation'].between(-2, 15), 'elevation'] = np.nan
-        # z_elevation from tidal datums (po has no datum -> NaN)
-        msl, mhw = DATUMS.get(s, (np.nan, np.nan))
-        d['z_elevation'] = (d['elevation'] - msl) / (mhw - msl)
-        # veg_class from canopy height
-        d['veg_class'] = np.where(d['canopy_height'].notna(),
-                                np.where(d['canopy_height'] < SHRUB_H, 'shrub', 'tree'), np.nan)
-        rows26.append(d)
-    new = pd.concat(rows26, ignore_index=True)
-
-    # --- merge (align columns, union) ---
-    allpred = pd.concat([bk, new], ignore_index=True, sort=False)
-    allpred.to_csv(OUT, index=False)
-
-    # --- report ---
-    print(f"Merged predictions -> {OUT}")
-    print(f"  total rows: {len(allpred):,}  (backup {len(bk):,} + 2026 {len(new):,})")
-    print(f"  sites: {sorted(allpred.site_id.dropna().unique())}")
-    print(f"  years: {sorted(allpred.data_year.dropna().unique().astype(int).tolist())}")
-    print("\n  rows per site x year:")
-    piv = allpred.pivot_table(index='site_id', columns='data_year', values='label',
-                            aggfunc='count', fill_value=0)
-    print(piv.to_string())
-
-
-# df = "~/Desktop/Geospatial/2026_data/combined_2026_predictions_clean.csv"
-# df = get_salinity(srp_path='~/Downloads/Salinity_Rasters/MN_Salinity_Raster.tif',
-#                   csv_path=df)
-# df.to_csv(df, index=False)
-
-# Example usage:
-# df = preprocess(csv = '~/Desktop/Geospatial/Clean_Data/mn/mn_2025_geo_corrected.csv',
-#            chm_path='~/Desktop/Geospatial/Tiles/Milford_Neck/mn_2025_DSM_Final.tif',
-#            dtm_path='~/Desktop/Geospatial/Milford_Neck/mn_dtm.tif',
-#            dem='~/Desktop/Geospatial/Milford_Neck/MN_DEM.tif',
-#            site='mn',
-#            outpath='~/Desktop/Geospatial/Clean_Data/full_data_out/mn/mn_2025_full.csv')
-
-# convert csv to shapefile
-# output_path = "~/Desktop/Geospatial/Clean_Data/salinity_work/combined_full_data_shp/combined_full_data.shp"
-# csvannotoshp(csv_path= '~/Desktop/Geospatial/Clean_Data/salinity_work/combined_transitions_with_recruits.csv',
-#              output_path=output_path)
-
-#-----------------------------------------------------------------------------------------------
-# # Get geospatial coordinates from pixel coordinates in csv, save to new csv # #
-
-# pixel_df = pd.read_csv('~/Desktop/Geospatial/Clean_Data/mn/mn_2025.csv') 
-# tile_path = '~/Desktop/Geospatial/Tiles/Milford_Neck/Milford_2025_modified.tif'
-# save_path = '~/Desktop/Geospatial/Clean_Data/mn/mn_2025_geo.csv'
-
-# geo_csv = geo_convert(dataframe=pixel_df,
-#                         image_path=tile_path)
-
-# geo_csv.to_csv(save_path, index=False)
-# print(f"Cleaned geospatial data saved to {save_path}")
-
-#------------------------------------------------------------------------------------------------
-
-# df = pd.read_csv('~/Desktop/Geospatial/Clean_Data/salinity_work/pc/pc_2022_full_salinity.csv')
-
-# # # convert csv to shapefile
-# output_path = "~/Desktop/Geospatial/Clean_Data/salinity_work/pc/shapefiles/pc_2022_sal.shp"
-
-# df = df[df['salinity'] > 0]
-
-# csvannotoshp(df= df,
-#             output_path=output_path)
-
-
-
-
-#------------------------------------------------------------------------------------------------
-
-# # Convert shapefile to csv
-# input_shp = "~/Desktop/Geospatial/Monie_Bay/SAM/ground_truth_polygons.shp"
-# output_csv = "~/Desktop/Geospatial/Monie_Bay/SAM/mb_sam_clip_val_ground_truth.csv"
-
-# gdf = gpd.read_file(input_shp)
-# gdf.drop(columns='geometry').to_csv(output_csv, index=False)
-
-# print(f"File saved to: {output_csv}")
-
-if __name__ == "__main__":
-
-    csv = '~/Desktop/Geospatial/2026_data/combined_2026_predictions_sal_z.csv'
-    rawdf = pd.read_csv(csv)
-    print(rawdf.head())
-
-    # # take 2026 df and add individual tree salinity
-    dtm_raster_paths = {
-        'pc': '~/Desktop/Geospatial/Brownsville/pc_dtm.tif',
-        'gi': '~/Desktop/Geospatial/Goodwin_Island/gi_dtm.tif',
-        'mb': '~/Desktop/Geospatial/Monie_Bay/monie_dtm.tif',
-        'mn': '~/Desktop/Geospatial/Milford_Neck/mn_dtm.tif',
-        'ms': '~/Desktop/Geospatial/Money_Stump/ms_dtm.tif',
-    }
-
-    frames = []  # collect each site's processed slice, then concat once
-    for site_id, raster_path in dtm_raster_paths.items():
-        df = rawdf[rawdf['site_id'] == site_id].copy()
-        df = marsh_distance(marshdistpath=raster_path, df=df)   # adds 'marsh_dist'
-        df = z_elevation(site=site_id, df=df)                   # adds 'z_elevation'
-        frames.append(df)
-
-    complete_df = pd.concat(frames, ignore_index=True)
-    out_path = os.path.join(D26, "combined_2026_predictions_sal_z_dtm.csv")
-    complete_df.to_csv(out_path, index=False)
-    print(f"Saved {len(complete_df):,} rows -> {out_path}")
-    print(complete_df[['site_id', 'elevation', 'z_elevation', 'salinity', 'marsh_dist']].describe())
-    complete_df.to_csv('~/Desktop/Geospatial/2026_data/combined_2026_predictions_sal_z_dtm.csv', index=False)
-
-
-    # split_raster_into_patches(input_raster_path='~/Desktop/Geospatial/Tiles/Deal_Island/Deal-Island-orthophoto.tif',
-    #                           output_dir='~/Desktop/Annotations-local/Raw_Splits_new',
-    #                           real_world_patch_size_m=50)
-    
-    # split_train_val(csv_in='~/Desktop/Annotations-local/2026_training/training_dead.csv', val_frac=0.2, seed=67, outname="dead")
-
-    # json_path = '~/Downloads/07_20_annotations.json'
-    # output_csv_path = os.path.splitext(json_path)[0] + '_deepforest.csv'
-    # ls_json_to_deepforest(json_path, output_csv_path)
-
-    # csv_path = os.path.splitext(json_path)[0] + '_deepforest.csv'
-
-    # csv_path = '~/Downloads/training.csv'
-    # df = pd.read_csv(csv_path)
-    # # # # Filter out all live rows
-    # df = df[df['label'] == 'Alive']
-    # df.to_csv('~/Desktop/Annotations-local/2026_training/2025annotations.csv', index=False)
-
-    # df = pd.read_csv(csv_path)
-
-    # # # Filter out all live rows
-    # df = df[df['label'] == 'Dead']
-    # df.to_csv('~/Desktop/Annotations-local/2026_training/2025annotations_dead.csv', index=False)
-    pass

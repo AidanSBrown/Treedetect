@@ -10,17 +10,17 @@ greenness), as well a multi‑year tracker that converts yearly surveys into per
 
 ## Example detections
 
-![Live (green) and standing-dead (red) crown detections on a drone tile in Princess Anne, MD (2025)](docs/Mb_predictions.png)
+![Live (green) and standing-dead (red) crown detections on a drone tile in Princess Anne, MD (2025)](docs/Mb_predictions.jpg)
 
 *Live crowns (green) and standing-dead snags (red) detected on a drone tile — Princess Anne, MD (2025).*
 
 
-![Live (green) and standing-dead (red) crown detections on a drone tile in Milford, DE (2026)](docs/milford_neck_predictions.png)
+![Live (green) and standing-dead (red) crown detections on a drone tile in Milford, DE (2026)](docs/milford_neck_predictions.jpg)
 
 *The same dual-model detection at Milford Neck, DE (2026).*
 
 
-![Live (green) and standing-dead (red) crown detections with semantic segmentation masks in Nassawadox, VA (2019)](docs/segmentexample.png)
+![Live (green) and standing-dead (red) crown detections with semantic segmentation masks in Nassawadox, VA (2019)](docs/segmentexample.jpg)
 
 *Detections with [SAM](https://github.com/facebookresearch/segment-anything) crown-segmentation masks — Nassawadox, VA (2019).*
 
@@ -79,8 +79,6 @@ greenness), as well a multi‑year tracker that converts yearly surveys into per
 |---|---|
 | [`evaluate_sweep.py`](src/Treedetect/evaluate_sweep.py) | Evaluates a directory of swept model checkpoints and tabulates recall/precision. |
 | [`generate_splits.py`](src/Treedetect/generate_splits.py) | Generates repeatable random train/val splits (by image) for sweeps. |
-| [`recruitment_review_pool.py`](src/Treedetect/recruitment_review_pool.py) | Builds a QGIS review pool for hand‑calibrating the recruitment filter against ground truth. |
-| [`change.py`](src/Treedetect/change.py) | One‑off Label‑Studio JSON export → DeepForest annotation CSV. |
 
 ### Trained weights
 Model weights (usable model paths) are hosted on **Hugging Face** — see
@@ -121,7 +119,7 @@ matching interpreter automatically if you don't have one.
 # install uv once — https://docs.astral.sh/uv/getting-started/installation/
 #   curl -LsSf https://astral.sh/uv/install.sh | sh      # or:  brew install uv
 
-git clone <https://github.com/AidanSBrown/Treedetect>
+git clone https://github.com/aidansbrown/Treedetect.git
 cd Treedetect
 uv sync                       # builds .venv from uv.lock
 ```
@@ -133,6 +131,16 @@ uv run python -c "import deepforest, rasterio, geopandas; print('env ok')"
 uv run python your_script.py
 # or activate the env directly:  source .venv/bin/activate
 ```
+
+### Tests
+
+```bash
+uv run pytest            # the whole suite, ~1 min, no private data or weights needed
+uv run ruff check src tests
+```
+
+One test file per pipeline stage; [`tests/README.md`](tests/README.md) explains how to run, read and extend
+them, and how to opt in to the real-detector tests with local weights.
 
 Key dependencies (see [`pyproject.toml`](pyproject.toml)): `deepforest`, `segment-anything`,
 `rasterio` / `rasterstats`, `geopandas`, `laspy`, `albumentations`, `statsmodels`.
@@ -279,8 +287,8 @@ See jupyter notebooks and PEP 723 files for more tutorials.
 ## Downstream analysis
 
 The tracked transition tables feed the ecotone / sea‑level‑rise modeling in
-[`analysis/`](analysis/) — mortality and fall rates, shrub‑recruitment dynamics, and
-forest‑to‑marsh Markov projections.
+[`workflow/`](workflow/) — mortality and fall rates, shrub‑recruitment dynamics, and the
+forest‑to‑marsh Markov model of the paper.
 
 ### Reproducible notebooks
 
