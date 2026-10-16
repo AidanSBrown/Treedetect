@@ -36,7 +36,7 @@ logs/*
 # Other
 __pycache__
 .python-version
-tests/*.png
+tests/figures/
 data/projectresults/*gdf.csv
 WebODM
 data/WEBODM
@@ -47,8 +47,8 @@ juantests
 
 .venv/
 
-# experimental sandbox (untracked)
-tests/
+# pytest fixtures are small and committed
+!tests/fixtures/*.csv
 
 # new 2026-model rerun (all sites, all years) — independent outputs, not tracked
 newmodelruns/
