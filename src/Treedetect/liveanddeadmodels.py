@@ -1,36 +1,28 @@
-from .utils import csvannotoshp, removemarsh
-from .coordref import geo_convert
-from . import coordref as c
-import pandas as pd
-from deepforest import main, utilities
-import torch
+import glob
 import os
 import time
-import numpy as np
-from .utils import alphabandconvert, compute_iou
-import pandas.api.types as ptypes
+from importlib.resources import files as _files
+
+import albumentations as A
 import cv2
 import matplotlib.pyplot as plt
-from PIL import Image
-from deepforest.evaluate import evaluate_boxes
-from tqdm import tqdm
-from .utils import patch_size_from_raster
-from deepforest.visualize import plot_results
-import glob
-from shapely.geometry import box
-from shapely import wkt
-from deepforest.model import CropModel 
-import geopandas as gpd
-import rasterio as rio
-from shapely.geometry import Polygon
-import albumentations as A
+import numpy as np
+import pandas as pd
+import pandas.api.types as ptypes
+import torch
 from albumentations.pytorch import ToTensorV2
-from deepforest import dataset
-
-
-from torchvision import transforms
-from pytorch_lightning.loggers import CSVLogger
+from deepforest import dataset, main
+from deepforest.evaluate import evaluate_boxes
+from deepforest.model import CropModel
+from PIL import Image
 from pytorch_lightning.callbacks import EarlyStopping, ModelCheckpoint
+from pytorch_lightning.loggers import CSVLogger
+from shapely import wkt
+from shapely.geometry import box
+from torchvision import transforms
+from tqdm import tqdm
+
+from .utils import alphabandconvert, patch_size_from_raster
 
 
 def _bp():
@@ -50,16 +42,14 @@ def get_transform(augment):
 dataset.get_transform = get_transform
 
 
-from pathlib import Path as _Path
-_CONFIG_DIR = _Path(__file__).resolve().parents[2] / "config"   # repo-root/config, independent of cwd
 
 
 def _cfg(name):
-    """Absolute path to a deepforest config in the repo's config/ dir (works from any cwd)."""
-    return str(_CONFIG_DIR / name)
+    """Absolute path to a DeepForest config shipped inside the package (Treedetect/config/), from any cwd."""
+    return str(_files("Treedetect").joinpath("config", name))
 
 
-class LiveModel():
+class LiveModel:
 
     def __init__(self,
                  model=None,
@@ -145,7 +135,7 @@ class LiveModel():
             mode="max"
         )
 
-        trainer = self.model.create_trainer(
+        self.model.create_trainer(
             logger=csv_logger,
             callbacks=[checkpoint_callback, early_stopping_callback],
             max_epochs=max_epochs
@@ -198,10 +188,7 @@ class LiveModel():
 
         recall_sum = 0
         precision_sum = 0
-        count = 0
-
-        for result in results:
-            count += 1
+        for count, result in enumerate(results, start=1):
             print(f"recall {count}: {result['box_recall']}")
             print(f"precision {count}: {result['box_precision']}")
             recall_sum += result["box_recall"]
@@ -213,7 +200,7 @@ class LiveModel():
         return {"box_recall": recall_sum / len(results), "box_precision": precision_sum / len(results)}
 
 
-class DeadModel():
+class DeadModel:
 
     def __init__(self,
                  model=None,
@@ -299,7 +286,7 @@ class DeadModel():
 
         # train model on csv
         self.model.config["train"]["csv_file"] = (csv_annotations)
-        self.model.config["train"]["root_dir"] = os.path.dirname((csv_annotations))
+        self.model.config["train"]["root_dir"] = os.path.dirname(csv_annotations)
         self.model.config["train"]["fast_dev_run"] = False
         self.model.config["batch_size"] = trainingparameters["batch_size"]
         self.model.config["train"]['epochs'] = trainingparameters["epochs"]
@@ -342,7 +329,7 @@ class DeadModel():
 
         # Pass the logger and callbacks to the trainer
         # Set a high max_epochs and let EarlyStopping find the true optimal number
-        trainer = self.model.create_trainer(
+        self.model.create_trainer(
             logger=csv_logger,
             callbacks=[checkpoint_callback, early_stopping_callback],
             max_epochs=max_epochs
@@ -396,10 +383,7 @@ class DeadModel():
 
         recall_sum = 0
         precision_sum = 0
-        count = 0
-
-        for result in results:
-            count += 1
+        for count, result in enumerate(results, start=1):
 
             print(f"recall {count}: {result['box_recall']}")
             print(f"precision {count}: {result['box_precision']}")
@@ -410,6 +394,58 @@ class DeadModel():
         print(f"box precision avg: {precision_sum / (len(results))}")
 
         return {"box_recall": recall_sum / len(results), "box_precision": precision_sum / len(results)}
+
+
+def _iou_one_to_many(box, boxes):
+    """IoU of one (xmin, ymin, xmax, ymax) box against an (n, 4) array; same formula as geometry.compute_iou."""
+    x1 = np.maximum(box[0], boxes[:, 0])
+    y1 = np.maximum(box[1], boxes[:, 1])
+    x2 = np.minimum(box[2], boxes[:, 2])
+    y2 = np.minimum(box[3], boxes[:, 3])
+    inter = np.clip(x2 - x1, 0, None) * np.clip(y2 - y1, 0, None)
+    union = (box[2] - box[0]) * (box[3] - box[1]) + (boxes[:, 2] - boxes[:, 0]) * (boxes[:, 3] - boxes[:, 1]) - inter
+    return np.divide(inter, union, out=np.zeros_like(inter, dtype=float), where=union > 0)
+
+
+def resolve_overlaps(live, dead, image, classify, iou_threshold=0.5):
+    """Resolve live/dead detector disagreements with a crop classifier.
+
+    For each live box in order, the first dead box (in order, not already dropped) overlapping it with
+    IoU > ``iou_threshold`` is taken; the union of the two boxes is cropped from ``image`` (RGB, HxWx3) and
+    ``classify(crop)`` returns "Alive" or "Dead"; the box of the losing class is dropped and the live box is
+    done (one decision per live box). An empty crop is skipped and the next overlapping dead box is tried.
+
+    Vectorised (one IoU pass per live box) but decision-for-decision identical to the original pairwise loop.
+
+    Returns:
+        (live_kept, dead_kept, n_decisions): the two frames with the losing rows dropped, and the number of
+        classifier decisions made.
+    """
+    if live.empty or dead.empty:
+        return live, dead, 0
+    live_boxes = live[['xmin', 'ymin', 'xmax', 'ymax']].to_numpy(dtype=float)
+    dead_boxes = dead[['xmin', 'ymin', 'xmax', 'ymax']].to_numpy(dtype=float)
+    dead_index = dead.index.to_numpy()
+    dead_alive = np.ones(len(dead), dtype=bool)        # dead boxes still standing
+    drop_live, drop_dead, n_decisions = set(), set(), 0
+    for k, i in enumerate(live.index):
+        overlapping = np.nonzero((_iou_one_to_many(live_boxes[k], dead_boxes) > iou_threshold) & dead_alive)[0]
+        for j in overlapping:
+            x0 = int(min(live_boxes[k][0], dead_boxes[j][0]))
+            y0 = int(min(live_boxes[k][1], dead_boxes[j][1]))
+            x1 = int(max(live_boxes[k][2], dead_boxes[j][2]))
+            y1 = int(max(live_boxes[k][3], dead_boxes[j][3]))
+            crop = image[y0:y1, x0:x1]
+            if crop.size == 0:
+                continue
+            n_decisions += 1
+            if classify(crop) == "Dead":
+                drop_live.add(i)
+            else:
+                drop_dead.add(dead_index[j])
+                dead_alive[j] = False
+            break
+    return live.drop(list(drop_live)), dead.drop(list(drop_dead)), n_decisions
 
 
 class MortalityPrediction:
@@ -455,18 +491,17 @@ class MortalityPrediction:
     def _classify_crop(self, crop_image):
         """
         Uses the loaded CropModel to classify a single image crop.
-        
+
         Args:
-            crop_image (np.array): The image crop (in BGR format from OpenCV).
-        
+            crop_image (np.array): the crop as an RGB array (HxWx3), as read by PIL / alphabandconvert.
+                The classifier was trained on RGB crops; callers that read with OpenCV must convert
+                from BGR first. (Before 2026-10 this method swapped channels itself, so RGB input
+                reached the classifier as BGR.)
+
         Returns:
             str: The predicted label ("Alive" or "Dead").
         """
-        # Convert from OpenCV BGR to PIL RGB
-        image = Image.fromarray(cv2.cvtColor(crop_image, cv2.COLOR_BGR2RGB))
-        
-        # Apply transforms and add a batch dimension
-        tensor = self.crop_transform(image).unsqueeze(0).to(self.device)
+        tensor = self.crop_transform(Image.fromarray(crop_image)).unsqueeze(0).to(self.device)
 
         # Get prediction
         with torch.no_grad():
@@ -516,55 +551,12 @@ class MortalityPrediction:
                                                   patch_size=dead_patch_size,
                                                   thickness=thickness)
 
-        if supress and not livepredictions.empty and not deadpredictions.empty:
-            print("Resolving overlapping predictions with CropModel...")
-            
-            # Use sets for efficient tracking of rows to remove
-            live_rows_to_remove = set()
-            dead_rows_to_remove = set()
-
-            for index, row in tqdm(livepredictions.iterrows(), total=len(livepredictions), desc='Suppressing Predictions'):
-                if index in live_rows_to_remove:
-                    continue
-
-                for j, dead_row in deadpredictions.iterrows():
-                    if j in dead_rows_to_remove:
-                        continue
-                    
-                    iou = compute_iou(row.values[0:4], dead_row.values[0:4])
-
-                    if iou > 0.5:
-                        # Create a bounding box for the union of the two overlapping boxes
-                        union_xmin = int(min(row['xmin'], dead_row['xmin']))
-                        union_ymin = int(min(row['ymin'], dead_row['ymin']))
-                        union_xmax = int(max(row['xmax'], dead_row['xmax']))
-                        union_ymax = int(max(row['ymax'], dead_row['ymax']))
-                        
-                        # Crop this union area from the main image tile
-                        crop = image_array[union_ymin:union_ymax, union_xmin:union_xmax]
-                        
-                        if crop.size == 0:
-                            continue
-
-                        # Ask the CropModel for the final decision
-                        final_label = self._classify_crop(crop)
-                        
-                        # Remove the prediction that contradicts the cropmodel's decision
-                        if final_label == "Dead":
-                            live_rows_to_remove.add(index)
-                        elif final_label == "Alive": 
-                            dead_rows_to_remove.add(j)
-                        
-                        # Since we've resolved this live box, move to the next one
-                        break
-            
-            print("\nSuppression complete.")
-            print(f"Number of live predictions removed: {len(live_rows_to_remove)}")
-            print(f"Number of dead predictions removed: {len(dead_rows_to_remove)}")
-        
-            # Drop the marked rows after the loops are complete
-            livepredictions = livepredictions.drop(list(live_rows_to_remove))
-            deadpredictions = deadpredictions.drop(list(dead_rows_to_remove))
+        if supress:
+            n_live, n_dead = len(livepredictions), len(deadpredictions)
+            livepredictions, deadpredictions, n_decisions = resolve_overlaps(
+                livepredictions, deadpredictions, image_array, self._classify_crop)
+            print(f"Suppression: {n_decisions} overlaps resolved by the CropModel; "
+                  f"{n_live - len(livepredictions)} live and {n_dead - len(deadpredictions)} dead predictions removed")
 
         combined_df = pd.concat([livepredictions, deadpredictions], ignore_index=True)
         combined_df = combined_df.dropna(subset=['xmin', 'ymin', 'xmax', 'ymax'])
@@ -601,48 +593,9 @@ class MortalityPrediction:
             deadpredictions = pd.DataFrame(columns=["xmin", "ymin", "xmax", "ymax", "score", "label"])
 
         if supress and not livepredictions.empty and not deadpredictions.empty:
-            image_array = cv2.imread(image_path)
-            
-            live_rows_to_remove = set()
-            dead_rows_to_remove = set()
-
-            for index, row in livepredictions.iterrows():
-                if index in live_rows_to_remove:
-                    continue
-
-                for j, dead_row in deadpredictions.iterrows():
-                    if j in dead_rows_to_remove:
-                        continue
-                    
-                    iou = compute_iou(row.values[0:4], dead_row.values[0:4])
-
-                    if iou > 0.5:
-                        union_xmin = int(min(row['xmin'], dead_row['xmin']))
-                        union_ymin = int(min(row['ymin'], dead_row['ymin']))
-                        union_xmax = int(max(row['xmax'], dead_row['xmax']))
-                        union_ymax = int(max(row['ymax'], dead_row['ymax']))
-                        
-                        # Crop this union area from the main image
-                        crop = image_array[union_ymin:union_ymax, union_xmin:union_xmax]
-                        
-                        # Skip if the crop is empty
-                        if crop.size == 0:
-                            continue
-
-                        final_label = self._classify_crop(crop)
-                        
-                        # Remove the prediction that contradicts the CropModel's decision
-                        if final_label == "Dead":
-                            live_rows_to_remove.add(index)
-                        else: # final_label is "Alive"
-                            dead_rows_to_remove.add(j)
-                        
-                        # Since we've resolved this live box, move to the next one
-                        break 
-            
-            # Drop the marked rows after the loops are complete
-            livepredictions = livepredictions.drop(list(live_rows_to_remove))
-            deadpredictions = deadpredictions.drop(list(dead_rows_to_remove))
+            image_array = cv2.cvtColor(cv2.imread(image_path), cv2.COLOR_BGR2RGB)   # the classifier takes RGB
+            livepredictions, deadpredictions, _ = resolve_overlaps(
+                livepredictions, deadpredictions, image_array, self._classify_crop)
 
         # Combine predictions; this works even if one of the DataFrames is now empty
         combined_df = pd.concat([livepredictions, deadpredictions], ignore_index=True)
@@ -739,10 +692,7 @@ def checkifout(image, box):
     pix = np.all(region <= black, axis=-1)
     black_proportion = np.sum(pix) / pix.size
 
-    if black_proportion > 0.2:
-        return True
-    else:
-        return False
+    return black_proportion > 0.2
 
 def checksize(image, box):
     """
@@ -751,7 +701,7 @@ def checksize(image, box):
     """
 
     x1, y1, x2, y2 = map(int, box)
-    region = image[y1:y2, x1:x2]
+    image[y1:y2, x1:x2]
 
     width = x2 - x1
     height = y2 - y1
@@ -766,24 +716,21 @@ def checkuneven(image, box):
 
     """
     x1, y1, x2, y2 = map(int, box)
-    region = image[y1:y2, x1:x2]
+    image[y1:y2, x1:x2]
 
     width = x2 - x1
     height = y2 - y1
 
-    if width >= (height * 1.5) or height >= (width * 1.5):
-        return True
-    else:
-        return False
+    return bool(width >= height * 1.5 or height >= width * 1.5)
 
 
 def treelivevalue(image, box):
     # Grey/White scale
-    white_threshold_min = np.array([200, 200, 200])
+    np.array([200, 200, 200])
     white_threshold_max = np.array([255, 255, 255])
-    light_grey_threshold_min = np.array([150, 150, 150])
-    light_grey_threshold_max = np.array([199, 199, 199])
-    grey_threshold_min = np.array([100, 100, 100])
+    np.array([150, 150, 150])
+    np.array([199, 199, 199])
+    np.array([100, 100, 100])
     grey_threshold_max = np.array([149, 149, 149])
 
     # Green scale
@@ -805,7 +752,7 @@ def treelivevalue(image, box):
     x1, y1, x2, y2 = map(int, box)
     region = image[y1:y2, x1:x2]
     # region = region
-    avg_color = np.mean(region, axis=(0, 1))
+    np.mean(region, axis=(0, 1))
 
     greenpix = np.all(region >= green_threshold_min, axis=-1) & np.all(region <= green_threshold_max, axis=-1)
     green_proportion = np.sum(greenpix) / greenpix.size
@@ -852,295 +799,3 @@ def plot_predictions(image, df, color=None, thickness=3):
                       lineType=cv2.LINE_AA)
 
     return image
-
-if __name__ == "__main__":
-    
-    # # # # Base model and base model training # # #
-    # m = main.deepforest(config_file=_cfg('livemodelconfig.yml'))
-    # m.use_release()
-    # m.label_dict = {"Alive": 0}
-    # m.numeric_to_label_dict = {v: k for k, v in m.label_dict.items()}
-    # # m.model.load_state_dict(torch.load('midatlantic_model2.pth'))
-
-    # csv_file = '~/Desktop/Annotations-local/2026_training/live_train_new.csv'
-    # root_dir = os.path.dirname(csv_file)
-
-    # results_dict = m.evaluate(
-    #     csv_file=csv_file,
-    #     root_dir=root_dir,
-    #     iou_threshold=0.4
-    # )
-
-    # # print("\n--- Evaluation Complete ---")
-    # # # The results dictionary contains metrics like precision and recall
-    # box_precision = results_dict["box_precision"]
-    # box_recall = results_dict["box_recall"]
-
-    # # print(results_dict)
-
-    # print(f"Base Model Box Precision at IoU > {0.4}: {box_precision:.2f}")
-    # print(f"Base Model Box Recall at IoU > {0.4}:    {box_recall:.2f}")
-
-
-    # # Configure the model for training on your custom data
-    # m.config["train"]["csv_file"] = '~/Desktop/Annotations-local/2026_training/live_train_new.csv'
-    # m.config["validation"]["csv_file"] = '~/Desktop/Annotations-local/2026_training/live_val_new.csv'
-    # m.config["train"]["root_dir"] = os.path.dirname('~/Desktop/Annotations-local/2026_training/live_train_new.csv')
-    # m.config["validation"]["root_dir"] = os.path.dirname('~/Desktop/Annotations-local/2026_training/live_val_new.csv')
-    # m.config["train"]["epochs"] = 20
-    # m.config["batch_size"] = 32
-
-
-    # m.config["train"]["scheduler"]["type"] = None
-    # m.create_trainer()        
-    # m.trainer.fit(m)
-
-    # torch.save(m.model.state_dict(), '2026_model_1.pth')
-    
-    # # 
-    # m = main.deepforest(config_file='config/config.yml')
-
-    # m.model.load_state_dict(torch.load('midatlantic_model2.pth'))
-
-    # # Live Model testing # # #
-    # m = LiveModel(model='models/2026_livemodel.pth')
-    # m = m.init()
-    # csv_file = "~/Desktop/Annotations-local/2026_testing/testing_live.csv"
-    # # NEVER point savedir at os.path.dirname(csv_file) / root_dir - deepforest saves plotted
-    # # images using the original filename, which silently overwrites the source images in place.
-    # # This exact mistake corrupted the 2026 testset once already (2026-07-20).
-    # plot_dir = os.path.join(os.path.dirname(csv_file), "predicted_plots")
-    # os.makedirs(plot_dir, exist_ok=True)
-    # predictions = m.predict_file(csv_file=csv_file,
-    #                                         root_dir=os.path.dirname(csv_file),
-    #                                         savedir='~/Desktop/Annotations-local/Images')
-
-    # results_dict = m.evaluate(
-    #     csv_file=csv_file,
-    #     root_dir=os.path.dirname(csv_file),
-    #     iou_threshold=0.4,
-    #     savedir = '~/Desktop/Annotations-local/Images'
-    # )
-    # print("\n--- Evaluation Complete for Live Model old sites ---")
-    # print(results_dict)
-    # box_precision = results_dict["box_precision"]
-    # box_recall = results_dict["box_recall"]
-
-
-
-    # csv_file = "~/Desktop/Annotations-local/2026_annotations/wave_1/26anno_live_newsites.csv"
-    # NEVER set savedir to os.path.dirname(csv_file) / root_dir - overwrites source images in place.
-    # plot_dir = os.path.join(os.path.dirname(csv_file), "predicted_plots"); os.makedirs(plot_dir, exist_ok=True)
-    # predictions = m.predict_file(csv_file=csv_file,
-    #                                         root_dir=os.path.dirname(csv_file),
-    #                                         savedir=plot_dir)
-
-    # results_dict = m.evaluate(
-    #     csv_file=csv_file,
-    #     root_dir=os.path.dirname(csv_file),
-    #     iou_threshold=0.4,
-    #     savedir = plot_dir
-    # )
-    # print("\n--- Evaluation Complete for Live Model new sites ---")
-    # print(results_dict)
-    # box_precision = results_dict["box_precision"]
-    # box_recall = results_dict["box_recall"]
-
-
-    # # # # # Dead model testing # # # #
-    # m = DeadModel(model='models/2026_deadmodel.pth')
-    # m = m.init()
-
-    # csv_file_path = "~/Desktop/Annotations-local/2026_testing/testing_dead.csv"
-
-    # predictions = m.predict_file(csv_file=csv_file_path,
-    #                                         root_dir=os.path.dirname(csv_file_path),
-    #                                         savedir="~/Desktop/Annotations-local/Images")
-
-
-    # results_dict = m.evaluate(
-    #     csv_file=csv_file_path,
-    #     root_dir=os.path.dirname(csv_file_path),
-    #     iou_threshold=0.4,
-    #     savedir = "~/Desktop/Annotations-local/Images"
-    # )
-    # print("\n--- Evaluation Complete for Dead Model---")
-    # print(results_dict)
-    # # # The results dictionary contains metrics like precision and recall
-    # box_precision = results_dict["box_precision"]
-    # box_recall = results_dict["box_recall"]
-
-
-    # csv_file_path = "~/Desktop/Annotations-local/2026_annotations/wave_1/26anno_dead_newsites.csv"
-
-    # predictions = m.predict_file(csv_file=csv_file_path,
-    #                                         root_dir=os.path.dirname(csv_file_path),
-    #                                         savedir=~/Desktop/Annotations-local/testingdata/Images)
-
-
-    # results_dict = m.evaluate(
-    #     csv_file=csv_file_path,
-    #     root_dir=os.path.dirname(csv_file_path),
-    #     iou_threshold=0.4,
-    #     savedir = ~/Desktop/Annotations-local/testingdata/Images
-    # )
-    # print("\n--- Evaluation Complete for Dead Model new sites ---")
-    # print(results_dict)
-    # # # The results dictionary contains metrics like precision and recall
-    # box_precision = results_dict["box_precision"]
-    # box_recall = results_dict["box_recall"]
-
-
-
-
-
-
-    # csv_file_path = "~/Desktop/Annotations-local/testingdata/testing_dead.csv"
-    # NEVER set savedir to os.path.dirname(csv_file_path) / root_dir - overwrites source images in place.
-    # plot_dir = os.path.join(os.path.dirname(csv_file_path), "predicted_plots"); os.makedirs(plot_dir, exist_ok=True)
-
-    # predictions = m.predict_file(csv_file=csv_file_path,
-    #                                         root_dir=os.path.dirname(csv_file_path),
-    #                                         savedir=plot_dir)
-
-
-    # results_dict = m.evaluate(
-    #     csv_file=csv_file_path,
-    #     root_dir=os.path.dirname(csv_file_path),
-    #     iou_threshold=0.4,
-    #     savedir = plot_dir
-    # )
-    # print("\n--- Evaluation Complete for Dead Model new sites ---")
-    # print(results_dict)
-    # # # The results dictionary contains metrics like precision and recall
-    # box_precision = results_dict["box_precision"]
-    # box_recall = results_dict["box_recall"]
-
-    # m.config["batch_size"] = 1
-
-    # predictions = m.predict_file(csv_file=csv_file,
-    #                                         root_dir=root_dir,
-    #                                         savedir='data/traintest')
-
-    # results_dict = m.evaluate(
-    #     csv_file=csv_file,
-    #     root_dir=root_dir,
-    #     iou_threshold=0.4,
-    #     savedir = 'data/traintest'
-    # )
-
-    # print("\n--- Evaluation Complete ---")
-    # print(results_dict)
-    # The results dictionary contains metrics like precision and recall
-    # box_precision = results_dict["box_precision"]
-    # box_recall = results_dict["box_recall"] 
-    # # # print(results_dict["results"])
-
-    # print(f"Fine-tuned Model Box Precision at IoU > {0.4}: {box_precision:.2f}")
-    # print(f"Fine-tuned Model Box Recall at IoU > {0.4}:    {box_recall:.2f}")
-
-
-
-    # Example single model loading
-    # model = LiveModel(model='models/livemodel0.pth')    # live/dead model example
-    # model = model.init() # To return a deepforest model
-
-    # image = model.predict_tile(raster_path='~/Desktop/Annolog/Phase3anno/Negativesamplelive.png',
-    #                            return_plot=True,
-    #                            patch_size=1000,
-    #                            color = (255, 165, 0))
-    # plt.imshow(image)
-    # plt.show()
-
-    # python Treedetect/main.py train --modeltype "live" --csv_file "~/Desktop/Annotations-local/trainingdata/training_live.csv" --val_file "~/Desktop/Annotations-local/trainingdata/validation_live.csv"
-
-
-    
-
-
-    # # # # Run batch of tiles # # #
-    my_model = MortalityPrediction(livemodel='models/2026_livemodel.pth', 
-                                   deadmodel='models/2026_deadmodel.pth', 
-                                   cropmodel='models/cropmodel.ckpt') 
-
-    tile_paths = [
-    #      '~/Desktop/Geospatial/Tiles/Brownsville/pc_2026_ref.tif',
-    #      '~/Desktop/Geospatial/Tiles/Monie_Bay/mb_2026_ref.tif',
-    #      '~/Desktop/Geospatial/Tiles/Money_Stump/ms_26_ref.tif',
-    #      '~/Desktop/Geospatial/Tiles/Milford_Neck/mn_26_ref.tif'
-    #      '~/Desktop/Geospatial/Tiles/Goodwin_Island/gi_2026_ref.tif',
-           '~/Desktop/Geospatial/Tiles/Deal_Island/di_26_composite.tif',
-    #      '~/Desktop/Geospatial/Tiles/Pocomoke/po_26_ref.tif'
-    ]
-
-    # for tile_path in tile_paths:
-    #     tile_name = os.path.splitext(os.path.basename(tile_path))[0]
-    #     save_path = os.path.join("~/Desktop/Geospatial/2026_data", f"{tile_name}_predictions.csv")
-    #     print(f"Processing tile: {tile_path}")
-    #     print(f"Predictions will be saved to: {save_path}")
-
-        # save_path = "~/Desktop/Winter_PC/jan2026_predictions.csv"
-        # my_model.predict(tile_path="~/Desktop/Winter_PC/PC_01_2026_Refrenced.tif", 
-                        #  return_imageplot=False, 
-                        #  supress=True, 
-                        #  andsave=save_path)
-
-        # output_df = c.geo_convert(
-        #     image_path=tile_path,
-        #     csv_file=save_path,
-        # )
-
-    #     output_csv = save_path.replace('.csv', '_geospatial.csv')
-    #     output_df.to_csv(output_csv, index=False)
-
-        
-    #     output_path = "~/Desktop/Geospatial/2026shp/" + os.path.basename(tile_path).replace('.tif', '_predictions.shp')
-
-    #     csvannotoshp(df=output_df,
-    #                 output_path=output_path)
-    
-
-
-    # convert shapefile back to csv
-    # shp = '~/Desktop/Geospatial/2026shp/di_26_composite_predictions.shp'
-    # file = gpd.read_file(shp)
-    # output_csv = f'~/Desktop/Geospatial/2026_data/{os.path.basename(shp).replace(".shp", "_clean.csv")}'
-    # file.to_csv(output_csv, index=False) 
-
-
-
-    pass
-
-
-
-
-
-
-
-
-
-    
-
-
-# figure = my_model.predict(
-#     tile_path=tile_path,
-#     return_imageplot=True,
-#     supress=True,
-#     thickness=3,
-#     andsave='~/Desktop/Geospatial/predictions_test.csv'
-# )
-# plt.imshow(figure)
-# plt.show()
-
-# 2. Call the new correction function
-# It handles everything: prediction, conversion, and matching.
-  
-# 3. Save the final, corrected GeoDataFrame
-# The returned object is a GeoDataFrame, so you can save it to any geospatial format
-# or drop the 'geometry' column if you just want a CSV.
-
-# pixel_df = my_model.predict(tile_path=tile_path,
-#                             return_imageplot=False,
-#                             supress=True)
-
-

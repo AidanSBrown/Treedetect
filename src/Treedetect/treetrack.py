@@ -1,19 +1,14 @@
-import pandas as pd
-import numpy as np
-import geopandas as gpd
+import glob
 import os
 import re
-import glob
-from shapely.geometry import Point
-import matplotlib.pyplot as plt
-import seaborn as sns
-from scipy.spatial import KDTree
-from scipy.spatial import cKDTree
-from sklearn.linear_model import LogisticRegression
-from concurrent.futures import ProcessPoolExecutor, as_completed
 
-# box geometry helpers -- single source of truth in geometry.py
-from .geometry import compute_iou, compute_iomin
+import geopandas as gpd
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import seaborn as sns
+from scipy.spatial import cKDTree
+
 
 def update_anchor(current_anchor, new_box, n_obs):
     """
@@ -30,126 +25,124 @@ def update_anchor(current_anchor, new_box, n_obs):
         updated.append(new_val)
     return updated
 
+def _xyxy(boxes):
+    """(n, 4) float array with corners normalised to (xmin, ymin, xmax, ymax) whatever their order."""
+    b = np.asarray(boxes, dtype=float).reshape(-1, 4)
+    return np.column_stack([np.minimum(b[:, 0], b[:, 2]), np.minimum(b[:, 1], b[:, 3]),
+                            np.maximum(b[:, 0], b[:, 2]), np.maximum(b[:, 1], b[:, 3])])
+
+
+def _new_tree(site_prefix, idx, row, year):
+    rec = {'tree_id': f"{site_prefix}_{idx}", 'site_id': site_prefix,
+           'anchor_box': [row['xmin'], row['ymin'], row['xmax'], row['ymax']],
+           'anchor_label': str(row['label']).lower(), 'n_obs': 1}
+    for col, val in row.items():
+        rec[f"{col}_{year}"] = val
+    return rec
+
+
 def track_trees(site_prefix, yearly_files, iou_threshold=0.3):
     """
-    Robust Tracker with Rolling Average Anchor.
-    - Uses IoMin to catch size differences.
-    - Updates Anchor with every match to stabilize against drift/outliers.
+    Link crowns across yearly flights into per-tree records (one row per tree, columns suffixed by year).
+
+    Every tree keeps an **anchor box**, the running mean of all its sightings, so matching is robust to
+    tile-to-tile shifts. For each later year, every anchor is scored against every new box:
+      - standard overlap:   IoU > ``iou_threshold``            -> score = IoU + 1
+      - containment:        else IoMin > 0.5                   -> score = 0.5 + 0.1 * IoMin,
+                            or 0.6 + 0.1 * IoMin when a Dead box lands on an Alive anchor (a snag is
+                            smaller than the crown it was), which catches mortality and crop-size changes.
+    Candidates are taken greedily by score (ties in anchor order, then new-box order), one new box per
+    anchor; the anchor is updated with the running mean and relabelled 'alive' whenever an alive sighting
+    is matched. Unmatched new boxes start new trees numbered on from the current count.
+
+    The scoring is vectorised per anchor (NumPy against an xmin-sorted window of the new boxes) and is
+    identical, decision for decision, to the original pairwise loop (verified on the committed mn
+    2021-2023 flights and on the five-site rerun; see tests/test_tracking.py).
+
+    Args:
+        site_prefix: site id, used as the tree_id prefix (``{site}_{n}``).
+        yearly_files: ``{year: csv_path}`` of per-year detections with xmin, ymin, xmax, ymax, label.
+        iou_threshold: minimum IoU for a standard-overlap match.
+
+    Returns:
+        Wide DataFrame: tree_id, site_id, then every input column suffixed ``_{year}``.
     """
-    if not yearly_files: return pd.DataFrame()
+    if not yearly_files:
+        return pd.DataFrame()
 
     sorted_years = sorted(yearly_files.keys())
     print(f"--- Tracking Site: {site_prefix} ---")
 
-    # 1. Initialize
     first_year = sorted_years[0]
     first_df = pd.read_csv(yearly_files[first_year])
-    
-    master_tree_list = []
-    for i, row in first_df.iterrows():
-        tree_id = f"{site_prefix}_{i}"
-        
-        # Init Anchor
-        anchor_box = [row['xmin'], row['ymin'], row['xmax'], row['ymax']]
-        anchor_label = str(row['label']).lower()
-        
-        tree_record = {
-            'tree_id': tree_id, 
-            'site_id': site_prefix,
-            'anchor_box': anchor_box,
-            'anchor_label': anchor_label,
-            'n_obs': 1  # Track how many years have contributed to this anchor
-        }
-        for col, val in row.items(): tree_record[f"{col}_{first_year}"] = val
-        master_tree_list.append(tree_record)
+    trees = [_new_tree(site_prefix, i, row, first_year) for i, row in first_df.iterrows()]
 
-    # 2. Iterate Years
     for year in sorted_years[1:]:
         current_df = pd.read_csv(yearly_files[year])
-        possible_matches = []
+        new_boxes = _xyxy(current_df[['xmin', 'ymin', 'xmax', 'ymax']].to_numpy())
+        new_area = (new_boxes[:, 2] - new_boxes[:, 0]) * (new_boxes[:, 3] - new_boxes[:, 1])
+        new_is_dead = current_df['label'].astype(str).str.lower().str.contains('dead').to_numpy()
+        # coarse spatial window: new boxes sorted by xmin; a box can only overlap an anchor if its xmin lies
+        # in [anchor.xmin - widest new box, anchor.xmax]
+        order = np.argsort(new_boxes[:, 0], kind='stable')
+        sorted_xmin = new_boxes[order, 0]
+        max_width = float((new_boxes[:, 2] - new_boxes[:, 0]).max()) if len(new_boxes) else 0.0
 
-        for master_idx, master_tree in enumerate(master_tree_list):
-            mbox = master_tree['anchor_box']
-            mlabel = master_tree['anchor_label']
-            
-            for new_idx, new_row in current_df.iterrows():
-                nbox = [new_row['xmin'], new_row['ymin'], new_row['xmax'], new_row['ymax']]
-                nlabel = str(new_row['label']).lower()
-                
-                iou = compute_iou(mbox, nbox)
-                iomin = compute_iomin(mbox, nbox)
-                
-                score = -1
-                
-                # A. Standard Overlap
-                if iou > iou_threshold: 
-                    score = iou + 1.0
-                
-                # B. Containment Match (Big Anchor <-> Small Box)
-                # Catches Mortality (Alive->Dead) AND bad initial crops (Small->Big)
-                elif iomin > 0.5:
-                    # If biological reason (Alive->Dead), boost score slightly
-                    if 'dead' in nlabel and 'alive' in mlabel:
-                         score = 0.6 + (iomin * 0.1)
-                    # If just size mismatch (Small 2019 -> Big 2020), allow it
-                    else:
-                         score = 0.5 + (iomin * 0.1)
+        scores, anchor_idx, new_idx = [], [], []
+        for m_idx, tree in enumerate(trees):
+            a = _xyxy(tree['anchor_box'])[0]
+            lo = np.searchsorted(sorted_xmin, a[0] - max_width, side='left')
+            hi = np.searchsorted(sorted_xmin, a[2], side='right')
+            cand = np.sort(order[lo:hi])            # new-row order, as the pairwise loop visited them
+            if len(cand) == 0:
+                continue
+            b = new_boxes[cand]
+            iw = np.clip(np.minimum(a[2], b[:, 2]) - np.maximum(a[0], b[:, 0]), 0, None)
+            ih = np.clip(np.minimum(a[3], b[:, 3]) - np.maximum(a[1], b[:, 1]), 0, None)
+            inter = iw * ih
+            a_area = (a[2] - a[0]) * (a[3] - a[1])
+            union = a_area + new_area[cand] - inter
+            iou = np.divide(inter, union, out=np.zeros_like(inter), where=union > 0)
+            smaller = np.minimum(a_area, new_area[cand])
+            iomin = np.divide(inter, smaller, out=np.zeros_like(inter), where=smaller > 0)
 
-                if score > 0:
-                    possible_matches.append((score, master_idx, new_idx))
+            score = np.full(len(cand), -1.0)
+            standard = iou > iou_threshold
+            score[standard] = iou[standard] + 1.0
+            contained = ~standard & (iomin > 0.5)
+            if contained.any():
+                boost = contained & new_is_dead[cand] & ('alive' in tree['anchor_label'])
+                score[boost] = 0.6 + iomin[boost] * 0.1
+                score[contained & ~boost] = 0.5 + iomin[contained & ~boost] * 0.1
+            ok = score > 0
+            if ok.any():
+                scores.append(score[ok])
+                anchor_idx.append(np.full(int(ok.sum()), m_idx))
+                new_idx.append(cand[ok])
 
-        # 3. Resolve Matches
-        possible_matches.sort(key=lambda x: x[0], reverse=True)
-        matched_master = set()
-        matched_new = set()
-
-        for score, m_idx, n_idx in possible_matches:
-            if m_idx not in matched_master and n_idx not in matched_new:
-                # Update Data Columns
+        matched_anchor, matched_new = set(), set()
+        if scores:
+            scores, anchor_idx, new_idx = np.concatenate(scores), np.concatenate(anchor_idx), np.concatenate(new_idx)
+            for k in np.argsort(-scores, kind='stable'):      # highest score first; ties keep (anchor, new) order
+                m_idx, n_idx = int(anchor_idx[k]), int(new_idx[k])
+                if m_idx in matched_anchor or n_idx in matched_new:
+                    continue
                 new_data = current_df.iloc[n_idx]
+                tree = trees[m_idx]
                 for col, val in new_data.items():
-                    master_tree_list[m_idx][f"{col}_{year}"] = val
-                
-                # --- UPDATE ANCHOR (The Fix) ---
-                # We blend the new box into the anchor to stabilize it.
-                current_anchor = master_tree_list[m_idx]['anchor_box']
+                    tree[f"{col}_{year}"] = val
                 new_box = [new_data['xmin'], new_data['ymin'], new_data['xmax'], new_data['ymax']]
-                n_obs = master_tree_list[m_idx]['n_obs']
-                
-                new_anchor = update_anchor(current_anchor, new_box, n_obs)
-                
-                master_tree_list[m_idx]['anchor_box'] = new_anchor
-                master_tree_list[m_idx]['n_obs'] += 1
-                
-                # Update label preference?
-                # If it was Alive and is now Dead, keep 'Alive' as anchor label?
-                # Actually, keeping the *history* of labels is handled in columns.
-                # For 'anchor_label', we might want to keep the 'Alive' state if seen, 
-                # as it implies the "True Size" of the tree.
+                tree['anchor_box'] = update_anchor(tree['anchor_box'], new_box, tree['n_obs'])
+                tree['n_obs'] += 1
                 if 'alive' in str(new_data['label']).lower():
-                    master_tree_list[m_idx]['anchor_label'] = 'alive'
-                
-                matched_master.add(m_idx)
+                    tree['anchor_label'] = 'alive'      # an alive sighting shows the tree's true crown size
+                matched_anchor.add(m_idx)
                 matched_new.add(n_idx)
 
-        # 4. New Recruits
-        unmatched_new = current_df[~current_df.index.isin(matched_new)]
-        for i, row in unmatched_new.iterrows():
-            new_id = f"{site_prefix}_{len(master_tree_list)}"
-            anchor_box = [row['xmin'], row['ymin'], row['xmax'], row['ymax']]
-            
-            tree_record = {
-                'tree_id': new_id, 'site_id': site_prefix,
-                'anchor_box': anchor_box, 
-                'anchor_label': str(row['label']).lower(),
-                'n_obs': 1
-            }
-            for col, val in row.items(): tree_record[f"{col}_{year}"] = val
-            master_tree_list.append(tree_record)
+        for i, row in current_df[~current_df.index.isin(matched_new)].iterrows():
+            trees.append(_new_tree(site_prefix, len(trees), row, year))
 
-    # Clean up
-    final_list = [{k:v for k,v in r.items() if not k.startswith('anchor') and k != 'n_obs'} for r in master_tree_list]
-    return pd.DataFrame(final_list)
+    return pd.DataFrame([{k: v for k, v in r.items() if not k.startswith('anchor') and k != 'n_obs'} for r in trees])
 
 
 def convert_wide_to_long(df):
@@ -163,9 +156,7 @@ def convert_wide_to_long(df):
     # 2. Detect Years dynamically
     # Look for columns ending in _YYYY
     year_pattern = re.compile(r'_(\d{4})$')
-    years = sorted(list(set(
-        [int(m.group(1)) for col in df.columns if (m := year_pattern.search(col))]
-    )))
+    years = sorted({int(m.group(1)) for col in df.columns if (m := year_pattern.search(col))})
     
     print(f"Detected Years: {years}")
     
@@ -187,9 +178,11 @@ def convert_wide_to_long(df):
         # Create a subset for this year
         subset = df[base_cols + year_cols].copy()
         
-        # Rename columns: remove suffix (e.g., 'label_2019' -> 'label')
+        # Rename columns: remove suffix (e.g. 'label_2019' -> 'label'); a per-year copy of a base column
+        # (e.g. site_id_2019 when the yearly files already carry site_id) is dropped, not duplicated
         rename_map = {col: col.replace(suffix, '') for col in year_cols}
-        subset = subset.rename(columns=rename_map)
+        subset = subset.drop(columns=[c for c, new in rename_map.items() if new in base_cols])
+        subset = subset.rename(columns={c: n for c, n in rename_map.items() if n not in base_cols})
         
         # Add explicit year column
         subset['year'] = year
@@ -353,7 +346,11 @@ def build_survival_panel(comb, output_path=None):
 
     Each interval records ``start_state`` plus the two event flags the Markov rate models fit:
       - ``mortality_event`` -- Alive at start, Dead at end;
-      - ``fall_event`` -- Dead at start, gone at end over a >1-year gap (a snag fell / was reclaimed).
+      - ``fall_event`` -- Dead at start and Alive at end over a >1-year gap: the snag is gone and living
+        vegetation now occupies its footprint (the tracker absorbs the replacement into the old id).
+        This is a deliberately stringent, lower-bound rule: it needs positive replacement evidence, so
+        snags that collapse and are never re-vegetated are not counted, and 1-year Dead->Alive flicker
+        is ignored as detection noise.
     Start-of-interval covariates (``z_elevation``, ``salinity``, ``marsh_dist`` if present, and the
     box-center ``x``/``y``) are kept for modeling and mapping.
 
@@ -379,12 +376,13 @@ def build_survival_panel(comb, output_path=None):
 
     rows = []
     for (site, tree), h in comb.groupby(['site_id', 'tree_id'], sort=False):
-        yr = h['year'].values; lb = h['label'].values
+        yr, lb = h['year'].values, h['label'].values
         ze, sa = h['z_elevation'].values, h['salinity'].values
         md = h['marsh_dist'].values if has_md else np.full(len(h), np.nan)
         xx, yy = h['x'].values, h['y'].values
         for i in range(len(yr) - 1):
-            dt = int(yr[i + 1] - yr[i]); la, lbn = lb[i], lb[i + 1]
+            dt = int(yr[i + 1] - yr[i])
+            la, lbn = lb[i], lb[i + 1]
             rows.append({
                 'site_id': site, 'tree_id': tree, 'year_start': int(yr[i]), 'year_end': int(yr[i + 1]),
                 'interval_length': dt, 'start_state': la,
@@ -463,7 +461,6 @@ def diagnose_tracking(df_long):
 
 # --- USAGE EXAMPLE ---
 # Load your wide CSV
-# df_wide = pd.read_csv('~/Desktop/Geospatial/Clean_Data/salinity_work/mn_tracked_trees_salinity.csv')
 
 # # # # 1. Convert
 # df_long = convert_wide_to_long(df_wide)
@@ -472,19 +469,12 @@ def diagnose_tracking(df_long):
 # matrix = diagnose_tracking(df_long)
 
 # # # 3. Save for the Transition Script
-# df_long.to_csv('~/Desktop/Geospatial/Clean_Data/salinity_work/mn_tracked_salinity_long.csv', index=False)
 
 # # combine long files for all sites into one master file for transition analysis
 # files = [
-#     '~/Desktop/Geospatial/Clean_Data/salinity_work/gi_tracked_salinity_long.csv',
-#     '~/Desktop/Geospatial/Clean_Data/salinity_work/mn_tracked_salinity_long.csv',
-#     '~/Desktop/Geospatial/Clean_Data/salinity_work/pc_tracked_salinity_long.csv',
-#     '~/Desktop/Geospatial/Clean_Data/salinity_work/mb_tracked_salinity_long.csv',
-#     '~/Desktop/Geospatial/Clean_Data/salinity_work/ms_tracked_salinity_long.csv'
 # ]
 
 # df = pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
-# df.to_csv('~/Desktop/Geospatial/Clean_Data/salinity_work/combined_transitions_data.csv', index=False)
 
 # NOTE: Main execution (loading, recruitment detection, event ratcheting, and
 # exports) lives at the bottom of this file, after all helper functions
@@ -681,7 +671,7 @@ def apply_strict_recruitment_filter(df, gap_radius=5.0, cluster_radius=5.0):
 
             # Candidates are either brand new IDs OR established IDs that just flipped Dead->Alive
             new_id_mask = (curr_df['origin_year'] == curr_year) & (curr_df['label'] == 'Alive')
-            hijacker_mask = curr_df['is_hijacker'] == True
+            hijacker_mask = curr_df['is_hijacker'].astype(bool)
 
             candidates = curr_df[new_id_mask | hijacker_mask].copy()
 
@@ -755,10 +745,7 @@ def apply_strict_recruitment_filter(df, gap_radius=5.0, cluster_radius=5.0):
             if len(confirmed_ids) > 0:
                 df.loc[df['tree_id'].isin(confirmed_ids), 'is_recruit'] = True
 
-    if candidate_rows:
-        df_candidates = pd.concat(candidate_rows, ignore_index=True)
-    else:
-        df_candidates = pd.DataFrame()
+    df_candidates = pd.concat(candidate_rows, ignore_index=True) if candidate_rows else pd.DataFrame()
 
     if not df_candidates.empty:
         counts = df_candidates['recruit_status'].value_counts()

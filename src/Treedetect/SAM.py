@@ -1,18 +1,18 @@
-import torch
-import rasterio
-from rasterio.windows import Window, from_bounds, transform
-from rasterio.features import shapes
-from shapely.geometry import shape
-import geopandas as gpd
-import pandas as pd
-import numpy as np
-from segment_anything import sam_model_registry, SamPredictor
 import math
-from tqdm import tqdm
-from scipy.stats import linregress
 import os
-from rasterio.features import rasterize
+
+import geopandas as gpd
+import numpy as np
+import pandas as pd
+import rasterio
+import torch
 from matplotlib import pyplot as plt
+from rasterio.features import rasterize, shapes
+from rasterio.windows import Window, from_bounds
+from scipy.stats import linregress
+from segment_anything import SamPredictor, sam_model_registry
+from shapely.geometry import shape
+from tqdm import tqdm
 
 
 def process_sam1_crowns_chipped(
@@ -199,7 +199,7 @@ def evaluate_true_biomass(
     print(f"Successfully aligned {len(df)} discrete tree crowns.\n")
 
     # STATISTICAL REGRESSION & PLOTTING
-    fig, ax = plt.subplots(figsize=(10, 8))
+    _fig, ax = plt.subplots(figsize=(10, 8))
     color_map = {'Alive': '#2ca02c', 'Dead': '#d62728'} 
     
     # 1:1 Line 
@@ -215,7 +215,8 @@ def evaluate_true_biomass(
 
     for label in df[label_col].unique():
         class_data = df[df[label_col] == label]
-        if class_data.empty: continue
+        if class_data.empty:
+            continue
         
         # X Ground Truth, Y is SAM prediction
         x = class_data['true_area_sqm'].values
@@ -223,7 +224,7 @@ def evaluate_true_biomass(
         color = color_map.get(label, '#1f77b4') 
         
         # Run OLS regression and calculate R-squared
-        slope, intercept, r_value, p_value, std_err = linregress(x, y)
+        slope, intercept, r_value, p_value, _std_err = linregress(x, y)
         r_squared = r_value ** 2
         
         print(f"Class: {label}")
@@ -257,13 +258,6 @@ def evaluate_true_biomass(
     plt.savefig(plot_path, dpi=300, bbox_inches='tight')
     print(f"Regression plot safely exported to: {plot_path}")
     plt.show()
-
-if __name__ == "__main__":
-    evaluate_true_biomass(
-        new_gt_shapefile="~/Desktop/Geospatial/Monie_Bay/SAM/ground_truth_polygon.shp", 
-        sam_csv="~/Desktop/Geospatial/Monie_Bay/SAM/mb_sam_clip_val_crown_areas_val.csv" 
-    )
-
 
 
 def evaluate_true_spatial_overlap(
@@ -362,7 +356,7 @@ def evaluate_true_spatial_overlap(
 
                 # SAM Prediction
                 predictor.set_image(chip_hwc)
-                masks, scores, _ = predictor.predict(
+                masks, _scores, _ = predictor.predict(
                     box=box_chip_relative,
                     multimask_output=False
                 )
@@ -416,20 +410,3 @@ def evaluate_true_spatial_overlap(
     print(f"\nRaw metrics exported to: {output_csv}")
 
     return results_df
-
-# Run the script when file is executed directly
-if __name__ == "__main__":
-    df = process_sam1_crowns_chipped(
-        csv_path="~/Desktop/Geospatial/Monie_Bay/SAM/mb_sam_clip_val.csv",
-        image_path="~/Desktop/Geospatial/Tiles/Monie_Bay/Monie_06_2025.tif",
-        shapefile_outpath="~/Desktop/Geospatial/Monie_Bay/SAM/mb_sam_crowns_4.shp",
-        model_path="~/Documents/dev/Treedetect/models/sam_vit_h.pth",
-        model_type="vit_h",
-        context_buffer_meters=4.0
-    )
-
-    df = evaluate_true_spatial_overlap(
-        gt_shapefile="~/Desktop/Geospatial/Monie_Bay/SAM/ground_truth_polygon.shp",
-        image_path="~/Desktop/Geospatial/Tiles/Monie_Bay/Monie_06_2025.tif",
-        model_path="~/Documents/dev/Treedetect/models/sam_vit_h.pth"
-    )

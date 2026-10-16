@@ -1,0 +1,56 @@
+# Config file for DeepForest pytorch module
+
+# Cpu workers for data loaders
+# Dataloaders
+workers: 0  # Aidan manually changed this from 1 to 0 to prevent freezing/multithreading issues
+devices: auto
+accelerator: auto
+batch_size: 1
+
+# Model Architecture
+architecture: 'retinanet'
+num_classes: 1
+nms_thresh: 0.05
+
+# Architecture specific params
+retinanet:
+    # Non-max supression of overlapping predictions
+    score_thresh: 0.1
+
+train:
+    csv_file:
+    root_dir:
+    
+    # Optimizer initial learning rate
+    lr: 0.01
+
+    # Print loss every n epochs
+    epochs: 1
+    # Useful debugging flag in pytorch lightning, set to True to get a single batch of training to test settings.
+    fast_dev_run: False
+    # pin images to GPU memory for fast training. This depends on GPU size and number of images.
+    preload_images: False
+    
+    # deepforest has no true "off" switch for the scheduler: any type that
+    # doesn't match a known name falls through to ReduceLROnPlateau, which
+    # requires all of these params to be present.
+    scheduler:
+        type:
+        params:
+            mode: min
+            factor: 0.1
+            patience: 10
+            threshold: 0.0001
+            threshold_mode: rel
+            cooldown: 0
+            min_lr: 0
+            eps: 1e-8
+    
+validation:
+    # callback args
+    csv_file: 
+    root_dir:
+    # Intersection over union evaluation
+    iou_threshold: 0.4
+    val_accuracy_interval: 20
+

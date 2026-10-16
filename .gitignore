@@ -20,9 +20,9 @@ logs/*
 *.json
 *.txt
 
-# keep README/docs images (override the *.png rule above)
+# keep README/docs images
 !docs/
-!docs/*.png
+!docs/*.jpg
 
 # keep the workflow analysis data so the datageneration notebook reproduces the Markov chain
 !workflow/data/yearly/*.csv
@@ -37,7 +37,7 @@ logs/*
 # Other
 __pycache__
 .python-version
-tests/*.png
+tests/figures/
 data/projectresults/*gdf.csv
 WebODM
 data/WEBODM
@@ -48,8 +48,8 @@ juantests
 
 .venv/
 
-# experimental sandbox (untracked)
-tests/
+# pytest fixtures are small and committed
+!tests/fixtures/*.csv
 
 # new 2026-model rerun (all sites, all years) — independent outputs, not tracked
 newmodelruns/
@@ -69,3 +69,6 @@ workflow/Appendix/
 /traits_neighbors/
 /mortality_residuals/
 /juantests/
+
+# old experiment scripts from the git-ignored sandbox era (dropped, PI 2026-10-16)
+/tests/code/
