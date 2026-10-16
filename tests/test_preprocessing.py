@@ -25,7 +25,8 @@ def test_split_raster_writes_patches_and_skips_empty(rgb_tile, tmp_path):
 
 def test_alphabandconvert_drops_alpha_and_keeps_rgb_order(tmp_path):
     rgba = np.zeros((8, 8, 4), np.uint8)
-    rgba[..., 0] = 10; rgba[..., 1] = 20; rgba[..., 2] = 30; rgba[..., 3] = 255
+    rgba[..., :3] = (10, 20, 30)
+    rgba[..., 3] = 255
     p = tmp_path / "rgba.png"
     Image.fromarray(rgba, "RGBA").save(p)
     arr = alphabandconvert(str(p))

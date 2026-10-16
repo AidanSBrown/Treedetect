@@ -48,8 +48,10 @@ def test_convert_wide_to_long_cleans_names():
 
 
 def test_discover_site_files_layouts(tmp_path):
-    (tmp_path / "pc_2019.csv").touch(); (tmp_path / "pc_2020_full.csv").touch(); (tmp_path / "notes.txt").touch()
-    (tmp_path / "mn").mkdir(); (tmp_path / "mn" / "mn_2021_full.csv").touch()
+    for name in ("pc_2019.csv", "pc_2020_full.csv", "notes.txt"):
+        (tmp_path / name).touch()
+    (tmp_path / "mn").mkdir()
+    (tmp_path / "mn" / "mn_2021_full.csv").touch()
     found = discover_site_files(str(tmp_path))
     assert {s: sorted(y) for s, y in found.items()} == {"pc": [2019, 2020], "mn": [2021]}
     assert found["mn"][2021].endswith(os.path.join("mn", "mn_2021_full.csv"))

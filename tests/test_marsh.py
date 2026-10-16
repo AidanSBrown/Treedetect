@@ -39,8 +39,7 @@ def test_flag_sites_and_marsh_trees(tmp_path):
     gpd.GeoDataFrame(geometry=[box(WEST, NORTH - 10, WEST + 10, NORTH)], crs=CRS).to_file(shp)
     layers = {"aa": (str(shp), "polygon", None)}
     comb = pd.concat([_boxes().assign(site_id="aa", tree_id=["t0", "t1", "t2"], year=2020),
-                      _boxes().assign(site_id="aa", tree_id=["t0", "t1", "t2"], year=2021).assign(
-                          xmin=lambda d: d.xmin + [0, 0, -18]),  # t2 moves into the marsh in 2021
+                      _boxes().assign(site_id="aa", tree_id=["t0", "t1", "t2"], year=2021),  # t2 moved into the marsh below
                       _boxes().assign(site_id="zz", tree_id=["u0", "u1", "u2"], year=2020)],  # no layer -> False
                      ignore_index=True)
     comb.loc[(comb.tree_id == "t2") & (comb.year == 2021), ["xmin", "xmax"]] = [WEST + 2, WEST + 7]

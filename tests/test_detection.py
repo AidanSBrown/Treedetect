@@ -136,5 +136,8 @@ def test_real_detection_matches_rerun_crop():
     tile = Path(test_data_dir()) / "tiles" / "mn_2025.tif"
     want = pd.read_csv(Path(test_data_dir()) / "e2e" / "predictions" / "raw" / "mn_2025_raw.csv")
     got = _real_predictor().predict(tile_path=str(tile))
-    key = lambda d: set(d[["xmin", "ymin", "xmax", "ymax", "label"]].round(3).astype(str).agg("|".join, axis=1))
+
+    def key(d):
+        return set(d[["xmin", "ymin", "xmax", "ymax", "label"]].round(3).astype(str).agg("|".join, axis=1))
+
     assert key(got) == key(want)

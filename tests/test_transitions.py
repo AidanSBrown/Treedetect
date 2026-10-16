@@ -24,8 +24,10 @@ def _tracked_dir(tmp_path):
     bb = pd.DataFrame({"tree_id": ["bb_0"], "site_id": "bb", "year": [2020], "label": ["Dead"],
                        "xmin": WEST, "ymin": NORTH, "xmax": WEST + 1, "ymax": NORTH - 1,
                        "elevation": [0.5], "canopy_height": [20.0], "veg_class": ["tree"]})
-    d = tmp_path / "tracked"; d.mkdir()
-    aa.to_csv(d / "aa_tracked_trees.csv", index=False); bb.to_csv(d / "bb_tracked_trees.csv", index=False)
+    d = tmp_path / "tracked"
+    d.mkdir()
+    aa.to_csv(d / "aa_tracked_trees.csv", index=False)
+    bb.to_csv(d / "bb_tracked_trees.csv", index=False)
     shp = tmp_path / "exclusions.shp"
     gpd.GeoDataFrame({"exclu_yr": [2020]}, geometry=[box(WEST + 45, NORTH - 10, WEST + 60, NORTH)], crs=CRS).to_file(shp)
     return str(d), str(shp)
@@ -59,8 +61,8 @@ def _panel():
             ("Q", 2019, "Dead"), ("Q", 2020, "Alive"),                                               # dt 1 -> flicker, no fall
             ("R", 2019, "Alive"), ("R", 2020, "Dead"), ("R", 2021, "Alive"), ("R", 2022, "Dead")]    # dies twice
     comb = pd.DataFrame(rows, columns=["tree_id", "year", "label"])
-    comb["site_id"] = "aa"; comb["xmin"] = 0; comb["xmax"] = 2; comb["ymin"] = 0; comb["ymax"] = 2
-    comb["z_elevation"] = 1.5; comb["salinity"] = 20.0
+    for col, val in {"site_id": "aa", "xmin": 0, "xmax": 2, "ymin": 0, "ymax": 2, "z_elevation": 1.5, "salinity": 20.0}.items():
+        comb[col] = val
     return comb
 
 
