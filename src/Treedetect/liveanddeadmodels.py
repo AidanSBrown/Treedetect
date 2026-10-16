@@ -412,6 +412,58 @@ class DeadModel():
         return {"box_recall": recall_sum / len(results), "box_precision": precision_sum / len(results)}
 
 
+def _iou_one_to_many(box, boxes):
+    """IoU of one (xmin, ymin, xmax, ymax) box against an (n, 4) array; same formula as geometry.compute_iou."""
+    x1 = np.maximum(box[0], boxes[:, 0])
+    y1 = np.maximum(box[1], boxes[:, 1])
+    x2 = np.minimum(box[2], boxes[:, 2])
+    y2 = np.minimum(box[3], boxes[:, 3])
+    inter = np.clip(x2 - x1, 0, None) * np.clip(y2 - y1, 0, None)
+    union = (box[2] - box[0]) * (box[3] - box[1]) + (boxes[:, 2] - boxes[:, 0]) * (boxes[:, 3] - boxes[:, 1]) - inter
+    return np.divide(inter, union, out=np.zeros_like(inter, dtype=float), where=union > 0)
+
+
+def resolve_overlaps(live, dead, image, classify, iou_threshold=0.5):
+    """Resolve live/dead detector disagreements with a crop classifier.
+
+    For each live box in order, the first dead box (in order, not already dropped) overlapping it with
+    IoU > ``iou_threshold`` is taken; the union of the two boxes is cropped from ``image`` (RGB, HxWx3) and
+    ``classify(crop)`` returns "Alive" or "Dead"; the box of the losing class is dropped and the live box is
+    done (one decision per live box). An empty crop is skipped and the next overlapping dead box is tried.
+
+    Vectorised (one IoU pass per live box) but decision-for-decision identical to the original pairwise loop.
+
+    Returns:
+        (live_kept, dead_kept, n_decisions): the two frames with the losing rows dropped, and the number of
+        classifier decisions made.
+    """
+    if live.empty or dead.empty:
+        return live, dead, 0
+    live_boxes = live[['xmin', 'ymin', 'xmax', 'ymax']].to_numpy(dtype=float)
+    dead_boxes = dead[['xmin', 'ymin', 'xmax', 'ymax']].to_numpy(dtype=float)
+    dead_index = dead.index.to_numpy()
+    dead_alive = np.ones(len(dead), dtype=bool)        # dead boxes still standing
+    drop_live, drop_dead, n_decisions = set(), set(), 0
+    for k, i in enumerate(live.index):
+        overlapping = np.nonzero((_iou_one_to_many(live_boxes[k], dead_boxes) > iou_threshold) & dead_alive)[0]
+        for j in overlapping:
+            x0 = int(min(live_boxes[k][0], dead_boxes[j][0]))
+            y0 = int(min(live_boxes[k][1], dead_boxes[j][1]))
+            x1 = int(max(live_boxes[k][2], dead_boxes[j][2]))
+            y1 = int(max(live_boxes[k][3], dead_boxes[j][3]))
+            crop = image[y0:y1, x0:x1]
+            if crop.size == 0:
+                continue
+            n_decisions += 1
+            if classify(crop) == "Dead":
+                drop_live.add(i)
+            else:
+                drop_dead.add(dead_index[j])
+                dead_alive[j] = False
+            break
+    return live.drop(list(drop_live)), dead.drop(list(drop_dead)), n_decisions
+
+
 class MortalityPrediction:
 
     def __init__(self,
@@ -455,18 +507,17 @@ class MortalityPrediction:
     def _classify_crop(self, crop_image):
         """
         Uses the loaded CropModel to classify a single image crop.
-        
+
         Args:
-            crop_image (np.array): The image crop (in BGR format from OpenCV).
-        
+            crop_image (np.array): the crop as an RGB array (HxWx3), as read by PIL / alphabandconvert.
+                The classifier was trained on RGB crops; callers that read with OpenCV must convert
+                from BGR first. (Before 2026-10 this method swapped channels itself, so RGB input
+                reached the classifier as BGR.)
+
         Returns:
             str: The predicted label ("Alive" or "Dead").
         """
-        # Convert from OpenCV BGR to PIL RGB
-        image = Image.fromarray(cv2.cvtColor(crop_image, cv2.COLOR_BGR2RGB))
-        
-        # Apply transforms and add a batch dimension
-        tensor = self.crop_transform(image).unsqueeze(0).to(self.device)
+        tensor = self.crop_transform(Image.fromarray(crop_image)).unsqueeze(0).to(self.device)
 
         # Get prediction
         with torch.no_grad():
@@ -516,55 +567,12 @@ class MortalityPrediction:
                                                   patch_size=dead_patch_size,
                                                   thickness=thickness)
 
-        if supress and not livepredictions.empty and not deadpredictions.empty:
-            print("Resolving overlapping predictions with CropModel...")
-            
-            # Use sets for efficient tracking of rows to remove
-            live_rows_to_remove = set()
-            dead_rows_to_remove = set()
-
-            for index, row in tqdm(livepredictions.iterrows(), total=len(livepredictions), desc='Suppressing Predictions'):
-                if index in live_rows_to_remove:
-                    continue
-
-                for j, dead_row in deadpredictions.iterrows():
-                    if j in dead_rows_to_remove:
-                        continue
-                    
-                    iou = compute_iou(row.values[0:4], dead_row.values[0:4])
-
-                    if iou > 0.5:
-                        # Create a bounding box for the union of the two overlapping boxes
-                        union_xmin = int(min(row['xmin'], dead_row['xmin']))
-                        union_ymin = int(min(row['ymin'], dead_row['ymin']))
-                        union_xmax = int(max(row['xmax'], dead_row['xmax']))
-                        union_ymax = int(max(row['ymax'], dead_row['ymax']))
-                        
-                        # Crop this union area from the main image tile
-                        crop = image_array[union_ymin:union_ymax, union_xmin:union_xmax]
-                        
-                        if crop.size == 0:
-                            continue
-
-                        # Ask the CropModel for the final decision
-                        final_label = self._classify_crop(crop)
-                        
-                        # Remove the prediction that contradicts the cropmodel's decision
-                        if final_label == "Dead":
-                            live_rows_to_remove.add(index)
-                        elif final_label == "Alive": 
-                            dead_rows_to_remove.add(j)
-                        
-                        # Since we've resolved this live box, move to the next one
-                        break
-            
-            print("\nSuppression complete.")
-            print(f"Number of live predictions removed: {len(live_rows_to_remove)}")
-            print(f"Number of dead predictions removed: {len(dead_rows_to_remove)}")
-        
-            # Drop the marked rows after the loops are complete
-            livepredictions = livepredictions.drop(list(live_rows_to_remove))
-            deadpredictions = deadpredictions.drop(list(dead_rows_to_remove))
+        if supress:
+            n_live, n_dead = len(livepredictions), len(deadpredictions)
+            livepredictions, deadpredictions, n_decisions = resolve_overlaps(
+                livepredictions, deadpredictions, image_array, self._classify_crop)
+            print(f"Suppression: {n_decisions} overlaps resolved by the CropModel; "
+                  f"{n_live - len(livepredictions)} live and {n_dead - len(deadpredictions)} dead predictions removed")
 
         combined_df = pd.concat([livepredictions, deadpredictions], ignore_index=True)
         combined_df = combined_df.dropna(subset=['xmin', 'ymin', 'xmax', 'ymax'])
@@ -601,48 +609,9 @@ class MortalityPrediction:
             deadpredictions = pd.DataFrame(columns=["xmin", "ymin", "xmax", "ymax", "score", "label"])
 
         if supress and not livepredictions.empty and not deadpredictions.empty:
-            image_array = cv2.imread(image_path)
-            
-            live_rows_to_remove = set()
-            dead_rows_to_remove = set()
-
-            for index, row in livepredictions.iterrows():
-                if index in live_rows_to_remove:
-                    continue
-
-                for j, dead_row in deadpredictions.iterrows():
-                    if j in dead_rows_to_remove:
-                        continue
-                    
-                    iou = compute_iou(row.values[0:4], dead_row.values[0:4])
-
-                    if iou > 0.5:
-                        union_xmin = int(min(row['xmin'], dead_row['xmin']))
-                        union_ymin = int(min(row['ymin'], dead_row['ymin']))
-                        union_xmax = int(max(row['xmax'], dead_row['xmax']))
-                        union_ymax = int(max(row['ymax'], dead_row['ymax']))
-                        
-                        # Crop this union area from the main image
-                        crop = image_array[union_ymin:union_ymax, union_xmin:union_xmax]
-                        
-                        # Skip if the crop is empty
-                        if crop.size == 0:
-                            continue
-
-                        final_label = self._classify_crop(crop)
-                        
-                        # Remove the prediction that contradicts the CropModel's decision
-                        if final_label == "Dead":
-                            live_rows_to_remove.add(index)
-                        else: # final_label is "Alive"
-                            dead_rows_to_remove.add(j)
-                        
-                        # Since we've resolved this live box, move to the next one
-                        break 
-            
-            # Drop the marked rows after the loops are complete
-            livepredictions = livepredictions.drop(list(live_rows_to_remove))
-            deadpredictions = deadpredictions.drop(list(dead_rows_to_remove))
+            image_array = cv2.cvtColor(cv2.imread(image_path), cv2.COLOR_BGR2RGB)   # the classifier takes RGB
+            livepredictions, deadpredictions, _ = resolve_overlaps(
+                livepredictions, deadpredictions, image_array, self._classify_crop)
 
         # Combine predictions; this works even if one of the DataFrames is now empty
         combined_df = pd.concat([livepredictions, deadpredictions], ignore_index=True)

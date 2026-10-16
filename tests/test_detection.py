@@ -1,10 +1,10 @@
 """Stage 2 — detection: the live/dead overlap resolution, and (opt-in) the real detectors on test crops.
 
-The overlap rule, as implemented in MortalityPrediction.predict:
+The overlap rule (liveanddeadmodels.resolve_overlaps, used by predict and predict_image):
   for each live box, in order: the FIRST dead box (in order, not already dropped) with IoU > 0.5 is sent with it
   to the crop classifier as the union crop; the classifier's class wins, the other box is dropped; then the
-  live box is done (no second dead box is considered). Pinned here with stub models so it runs without torch
-  weights; the vectorised version folded in from newmodelruns must keep these decisions identical.
+  live box is done (no second dead box is considered). Pinned with stub models so it runs without weights, and
+  checked against a plain pairwise reference loop on random boxes.
 """
 
 import os
@@ -16,6 +16,7 @@ import pytest
 from conftest import box_df, needs_test_data, needs_weights, test_data_dir, weights_dir
 
 from Treedetect import liveanddeadmodels as mort
+from Treedetect.geometry import compute_iou
 
 
 class _Stub:
@@ -92,6 +93,57 @@ def test_supress_false_keeps_everything(monkeypatch, image):
     assert len(mp.predict(tile_path="unused.tif", supress=False)) == 2 and crops == []
 
 
+def _reference_resolve(live, dead, image, classify):
+    """The original pairwise loop from MortalityPrediction.predict (kept here as the oracle)."""
+    drop_l, drop_d = set(), set()
+    for i, row in live.iterrows():
+        for j, drow in dead.iterrows():
+            if j in drop_d:
+                continue
+            if compute_iou(row.values[0:4], drow.values[0:4]) > 0.5:
+                x0, y0 = int(min(row.xmin, drow.xmin)), int(min(row.ymin, drow.ymin))
+                x1, y1 = int(max(row.xmax, drow.xmax)), int(max(row.ymax, drow.ymax))
+                crop = image[y0:y1, x0:x1]
+                if crop.size == 0:
+                    continue
+                if classify(crop) == "Dead":
+                    drop_l.add(i)
+                else:
+                    drop_d.add(j)
+                break
+    return live.drop(list(drop_l)), dead.drop(list(drop_d))
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_resolve_overlaps_matches_reference_on_random_boxes(seed):
+    rng = np.random.default_rng(seed)
+    image = rng.integers(0, 256, size=(300, 300, 3), dtype=np.uint8)
+
+    def boxes(n, label):
+        xy = rng.uniform(0, 260, size=(n, 2))
+        wh = rng.uniform(5, 40, size=(n, 2))
+        df = pd.DataFrame(np.hstack([xy, xy + wh]), columns=["xmin", "ymin", "xmax", "ymax"])
+        df["label"] = label
+        df["score"] = rng.uniform(0.3, 1, n)
+        return df.set_index(rng.permutation(n * 3)[:n])  # non-contiguous index, as after DeepForest's concat
+
+    live, dead = boxes(60, "Alive"), boxes(60, "Dead")
+    shifted = live.sample(20, random_state=seed).copy()  # 20 forced overlaps: live boxes shifted by 1 px, relabelled
+    shifted[["xmin", "ymin", "xmax", "ymax"]] += 1
+    shifted["label"] = "Dead"
+    dead = pd.concat([dead, shifted])
+    dead.index = range(len(dead))
+
+    def classify(crop):
+        return "Dead" if crop.mean() < 127.5 else "Alive"
+
+    l_ref, d_ref = _reference_resolve(live, dead, image, classify)
+    l_new, d_new, n = mort.resolve_overlaps(live, dead, image, classify)
+    pd.testing.assert_frame_equal(l_new, l_ref)
+    pd.testing.assert_frame_equal(d_new, d_ref)
+    assert n == (len(live) - len(l_new)) + (len(dead) - len(d_new)) > 0
+
+
 def test_detector_configs_pin_the_paper_thresholds():
     """Both detectors run at score_thresh 0.3 (the one-detector rerun behind workflow/data)."""
     import yaml
@@ -129,8 +181,6 @@ def test_real_detection_smoke():
 @pytest.mark.slow
 @needs_weights
 @needs_test_data
-@pytest.mark.xfail(strict=True, reason="RGB crop fix not folded in yet (fold-in plan commit 3): the package still "
-                                        "swaps the classifier input to BGR, so overlap decisions differ")
 def test_real_detection_matches_rerun_crop():
     """The one-detector rerun's raw boxes on the same crop (newmodelruns/test/e2e/predictions/raw)."""
     tile = Path(test_data_dir()) / "tiles" / "mn_2025.tif"
