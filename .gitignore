@@ -32,6 +32,7 @@ logs/*
 !workflow/data/markov_transition_matrix.csv
 !workflow/data/markov_rate_gee_coefficients.csv
 !workflow/data/all_predictions_all_years.csv
+!workflow/data/combined_2026_predictions_sal_z.csv
 
 # Other
 __pycache__
@@ -52,3 +53,12 @@ tests/
 
 # new 2026-model rerun (all sites, all years) — independent outputs, not tracked
 newmodelruns/
+
+# per-machine Claude Code pointer to the Obsidian brain (not for the public repo)
+/CLAUDE.md
+
+# local link to the private site data (orthomosaics, DEMs, marsh layers); scripts read TREEDETECT_GEOSPATIAL or this link
+/geospatial
+
+# supplemental appendix notebooks, figures and tables: kept locally, available on request (PI, 2026-10-16)
+workflow/Appendix/
