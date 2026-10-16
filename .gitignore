@@ -62,3 +62,10 @@ newmodelruns/
 
 # supplemental appendix notebooks, figures and tables: kept locally, available on request (PI, 2026-10-16)
 workflow/Appendix/
+
+# supplemental folders outside the main workflow: kept locally, not in the public repo (PI, 2026-10-16)
+/regional_projection/
+/analysis/
+/traits_neighbors/
+/mortality_residuals/
+/juantests/
