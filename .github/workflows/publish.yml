@@ -1,0 +1,22 @@
+name: Publish to PyPI
+
+# Runs when a GitHub release is published (the same event Zenodo archives).
+# Uses PyPI trusted publishing: no token. One-time setup on pypi.org: add a "pending publisher" for project
+# `treedetect`, owner `aidansbrown`, repository `Treedetect`, workflow `publish.yml`, environment `pypi`.
+on:
+  release:
+    types: [published]
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - run: uv build
+      - run: uv publish --trusted-publishing always

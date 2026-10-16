@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use Treedetect, please cite the archived release below (the DOI is minted by Zenodo for each GitHub release)."
+title: "Treedetect: detection, live/dead classification and multi-year tracking of individual trees in drone imagery of coastal forests"
+type: software
+version: 1.0.0
+date-released: 2026-10-16
+license: MIT
+repository-code: "https://github.com/aidansbrown/Treedetect"
+url: "https://github.com/aidansbrown/Treedetect"
+keywords:
+  - drone imagery
+  - tree mortality
+  - ghost forests
+  - coastal forests
+  - sea-level rise
+  - DeepForest
+authors:
+  - family-names: Brown
+    given-names: Aidan
+    email: aidansbrown@gwu.edu
+    affiliation: "Department of Biological Sciences, The George Washington University"

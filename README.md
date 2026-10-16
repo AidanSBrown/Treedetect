@@ -121,7 +121,7 @@ matching interpreter automatically if you don't have one.
 
 git clone https://github.com/aidansbrown/Treedetect.git
 cd Treedetect
-uv sync                       # builds .venv from uv.lock
+uv sync                       # builds .venv from uv.lock (package + dev + workflow groups)
 ```
 
 Run anything inside the project env with `uv run`:
@@ -317,3 +317,15 @@ uv run workflow/code/pep723/figuregeneration.py   # builds an ephemeral env, run
 ```
 
 Same code as the notebooks with markdown kept as comments; handy for CI or a quick rerun.
+
+---
+
+## Citation
+
+If you use Treedetect, please cite the archived release. [`CITATION.cff`](CITATION.cff) holds the metadata
+(GitHub shows a "Cite this repository" button for it), and every GitHub release is archived on Zenodo with
+its own DOI.
+
+## License
+
+[MIT](LICENSE). The trained weights on Hugging Face are released with their own model card.

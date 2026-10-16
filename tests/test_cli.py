@@ -98,3 +98,11 @@ def test_configs_ship_inside_the_package():
 
     from Treedetect.liveanddeadmodels import _cfg
     assert os.path.exists(_cfg("livemodelconfig.yml")) and "Treedetect" in _cfg("deadmodelconfig.yml")
+
+
+def test_version_matches_pyproject():
+    import tomllib
+
+    import Treedetect
+    with open(REPO / "pyproject.toml", "rb") as f:
+        assert Treedetect.__version__ == tomllib.load(f)["project"]["version"]
