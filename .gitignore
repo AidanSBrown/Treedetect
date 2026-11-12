@@ -69,36 +69,39 @@ workflow/Appendix/
 # old experiment scripts from the git-ignored sandbox era (moved to archive/tests/code, PI 2026-10-16)
 /tests/code/
 
-# v12.1 regional projection chain (regional_projection/, hb/, start_paths/): code and docs are tracked;
-# raw downloads, run outputs, large arrays and working figures stay local. See regional_projection/README_v12_1.md.
+# Regional ghost-forest projection (regional_projection/): only the final product is tracked — code/ (incl. code/rates, the
+# rates-calibration chain), figures/, docs/ and data/ (small inputs, the rate file, validation snapshots, MANIFEST.md).
+# Raw downloads, run outputs, large arrays (data/large, listed in MANIFEST.md with checksums), legacy/ and archive/ stay local.
+# hb/ and start_paths/ are untracked working areas (last tracked copy: tag legacy-code = a5c9aba); what the chain read from
+# them was copied into regional_projection/ on 2026-11-10 (Aidan: only the final product in the repo).
 *.npz
 *.parquet
 *.pkl
 *.log
 *.tif
 *.tiff
-/regional_projection/data/raw/
+/hb/
+/start_paths/
+!/regional_projection/README.md
+!/regional_projection/.gitignore
+!/regional_projection/code/
+!/regional_projection/code/**
+!/regional_projection/figures/
+!/regional_projection/figures/**
+!/regional_projection/docs/
+!/regional_projection/docs/**
+!/regional_projection/data/
+!/regional_projection/data/**
+# ...except these, which stay local even inside the tracked folders
 /regional_projection/outputs/
 /regional_projection/archive/
-!/regional_projection/Figures/
-!/regional_projection/Figures/**
-/hb/outputs/
-/hb/figures/
-/start_paths/fia_start/out/
-/start_paths/fia_start/starts/
-/start_paths/fia_start/cluster_outputs/
-/start_paths/fia_start/logs/
-/start_paths/site_composition_start/cluster_outputs/
-/start_paths/site_composition_start/local_starts/
-/start_paths/site_composition_start/hier/*
-!/start_paths/site_composition_start/hier/*.json
-!/start_paths/site_composition_start/hier/*.csv
-
-# small input tables and captions the chain needs (override the global data rules above)
-!/regional_projection/data/*.csv
-!/regional_projection/data/*.json
-!/regional_projection/data/slr_paths/*
-!/regional_projection/**/*.md
-!/hb/**/*.md
-!/hb/requirements.txt
-!/start_paths/**/*.md
+/regional_projection/legacy/
+/regional_projection/data/raw/
+/regional_projection/data/large/
+/regional_projection/**/*.npz
+/regional_projection/**/*.npy
+/regional_projection/**/*.parquet
+/regional_projection/**/__pycache__/
+/regional_projection/**/*.pyc
+/regional_projection/**/.DS_Store
+/regional_projection/**/*.tif.aux.xml
