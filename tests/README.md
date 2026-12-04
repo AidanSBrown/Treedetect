@@ -13,16 +13,15 @@ written to a temporary folder, so the quick suite needs no private data and no m
 | `test_marsh.py` | 3c | the whole-box marsh rule on polygon and raster layers, whole-tree removal |
 | `test_filters.py` | 3d | the per-detection filter rules (marsh, girdled plots, drawn areas, reviewed boxes) and their order |
 | `test_pipeline.py` | 3 | `georeference_site_year` end to end: raw pixel boxes -> attributed, filtered crowns; the parallel runner |
-| `test_tracking.py` | 4 | matching rules, recruits, wide -> long, file discovery, the `mn` 2021-2023 regression fixture |
+| `test_tracking.py` | 4 | matching rules, recruits, wide -> long, file discovery, the `mn` 2021-2023 regression fixture, the example script |
 | `test_transitions.py` | 5 | `build_combined_transitions` (exclusions, nodata clip, Z*, veg_class, salinity) and the survival panel (mortality, the stringent fall rule, first-death censoring) |
-| `test_markov_tables.py` | 6 | `datageneration.py` regenerates the three committed Markov tables byte-for-byte |
 | `test_cli.py` | CLI | `treedetect -h`, `treedetect georef` and `treedetect track` end to end |
 
 ## Running
 
 ```bash
 uv run pytest                 # whole suite, ~30 s
-uv run pytest -m "not slow"   # skip the two slower ones (tracker fixture, Markov tables)
+uv run pytest -m "not slow"   # skip the slower tracker regression
 uv run pytest tests/test_tracking.py -k synthetic   # one file, tests whose name contains "synthetic"
 uv run pytest -x -vv          # stop at the first failure, show full diffs
 ```
@@ -41,8 +40,6 @@ TREEDETECT_MODELS=models TREEDETECT_TEST_DATA=newmodelruns/test uv run pytest -m
 - `test_tracker_regression_mn_2021_2023` compares against `fixtures/mn_2021_2023_tracked_long.csv`, generated
   with the tracker at commit c8bb45d. If a deliberate change to the matching rules alters it, regenerate the
   fixture (the recipe is in the test's docstring) in the same commit and say so in the message.
-- `test_markov_tables_reproduce` fails with "datageneration.py changed around: ..." when the script's header
-  lines move; update the two anchor strings in the test.
 
 ## Adding a test
 

@@ -2,7 +2,7 @@
 
 ## 1.0.0 (2026-10-16)
 
-First public release, the version behind the paper's 2026 one-detector analysis.
+First public release, the version behind the paper's 2026 one-detector analysis. Site `pc` is named Phillips Creek.
 
 ### Added
 - `treedetect georef` and `Treedetect.pipeline.georeference_site_year`: one flight from raw pixel boxes to a
@@ -23,9 +23,10 @@ First public release, the version behind the paper's 2026 one-detector analysis.
   nodata sentinel (they returned 0 or the sentinel); `classify_shrub` labels a missing height `unknown`.
 - `z_elevation` and `preprocess` accept `datums={site: (MSL, MHW)}`.
 - The DeepForest configs ship inside the package, so an installed wheel can build the detectors.
-- Unused dependencies (`transformers`, `laspy`, `einops`) dropped; `statsmodels`, `requests` and `jupyter`
-  moved to the `workflow` dependency group.
+- Dependencies trimmed to what the package imports: `transformers`, `laspy`, `einops`, `statsmodels`, `requests`
+  and `jupyter` dropped.
 
 ### Removed
-- `analysis/code/` (superseded by `workflow/`), `change.py`, `recruitment_review_pool.py`,
-  `utils.merge_all_predictions` and the scripts' personal paths.
+- The paper's analysis workflow and the regional projection: the repository holds the package, its tests and a
+  small example dataset (`examples/`). `change.py`, `recruitment_review_pool.py`, `utils.merge_all_predictions`
+  and personal paths are gone.

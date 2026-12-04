@@ -145,7 +145,7 @@ def test_resolve_overlaps_matches_reference_on_random_boxes(seed):
 
 
 def test_detector_configs_pin_the_paper_thresholds():
-    """Both detectors run at score_thresh 0.3 (the one-detector rerun behind workflow/data)."""
+    """Both detectors run at score_thresh 0.3, the setting of the 2026 one-detector analysis."""
     import yaml
     for name in ("livemodelconfig.yml", "deadmodelconfig.yml"):
         path = mort._cfg(name)

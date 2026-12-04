@@ -50,8 +50,6 @@ treedetect = "Treedetect.main:main"
 
 [dependency-groups]
 dev = ["pytest>=8.3", "ruff>=0.6"]
-# what workflow/ (the paper's notebooks) and regional_projection/ need on top of the package; not installed by pip
-workflow = ["statsmodels>=0.14.5,<0.15", "requests>=2.32.5", "jupyter>=1.1.1", "ipykernel>=7.3.0,<8"]
 
 [tool.uv]
 default-groups = "all"

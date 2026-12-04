@@ -41,6 +41,7 @@ juantests
 
 # pytest fixtures are small and committed
 !tests/fixtures/*.csv
+!examples/data/*.csv
 
 # new 2026-model rerun (all sites, all years) — independent outputs, not tracked
 newmodelruns/

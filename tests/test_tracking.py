@@ -73,11 +73,21 @@ def test_process_site_writes_long_csv(yearly_site, tmp_path):
 
 @pytest.mark.slow
 def test_tracker_regression_mn_2021_2023():
-    """The committed mn 2021-2023 flights (workflow/data/yearly) must track exactly as recorded in
+    """The example mn 2021-2023 flights (examples/data) must track exactly as recorded in
     tests/fixtures/mn_2021_2023_tracked_long.csv (generated with the tracker at commit c8bb45d).
     Any change to the matching rules or their order shows up here as a diff."""
-    files = {y: str(REPO / "workflow" / "data" / "yearly" / f"mn_{y}_full.csv") for y in (2021, 2022, 2023)}
+    files = {y: str(REPO / "examples" / "data" / f"mn_{y}_full.csv") for y in (2021, 2022, 2023)}
     long = convert_wide_to_long(track_trees("mn", files))
     got = long[["tree_id", "site_id", "year", "label", "xmin", "ymin", "xmax", "ymax"]].round(3).reset_index(drop=True)
     want = pd.read_csv(REPO / "tests" / "fixtures" / "mn_2021_2023_tracked_long.csv")
     pd.testing.assert_frame_equal(got, want, check_dtype=False)
+
+
+def test_example_script_runs():
+    """examples/track_milford_neck.py runs end to end and reports the per-interval mortality table."""
+    import subprocess
+    import sys
+    r = subprocess.run([sys.executable, str(REPO / "examples" / "track_milford_neck.py")], capture_output=True, text=True,
+                       check=False, env={"PYTHONPATH": str(REPO / "src"), "PYTHONDONTWRITEBYTECODE": "1", "PATH": "/usr/bin:/bin"})
+    assert r.returncode == 0, r.stderr[-2000:]
+    assert "1945 trees, 3048 tree-years" in r.stdout and "mortality_pct_per_yr" in r.stdout

@@ -3,11 +3,11 @@
 Datums are the 2021-2025 mean MSL and MHW at each site's NOAA gauge, converted to NAVD88 (the vertical datum of
 the site DEMs) with the gauge's published 1983-2001 MSL-NAVD88 offset. Z* = (elevation - MSL) / (MHW - MSL).
 ms, mb and di share one gauge (Bishops Head), so their datums are identical by design. mn uses Lewes.
-This is the one place these numbers live in the package; the paper's workflow/ scripts carry their own copy.
+This is the one place these numbers live in the package.
 """
 
 SITES = {
-    "pc": "Brownsville (Nassawadox, VA)",
+    "pc": "Phillips Creek (Nassawadox, VA)",
     "gi": "Goodwin Island (VA)",
     "ms": "Money Stump (MD)",
     "mb": "Monie Bay (MD)",
