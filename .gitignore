@@ -24,15 +24,6 @@ logs/*
 !docs/
 !docs/*.jpg
 
-# keep the workflow analysis data so the datageneration notebook reproduces the Markov chain
-!workflow/data/yearly/*.csv
-!workflow/data/combined_transitions_data.csv
-!workflow/data/analysis_modeling_panel.csv
-!workflow/data/markov_community_table.csv
-!workflow/data/markov_transition_matrix.csv
-!workflow/data/markov_rate_gee_coefficients.csv
-!workflow/data/all_predictions_all_years.csv
-!workflow/data/combined_2026_predictions_sal_z.csv
 
 # Other
 __pycache__
@@ -60,48 +51,15 @@ newmodelruns/
 # local link to the private site data (orthomosaics, DEMs, marsh layers); scripts read TREEDETECT_GEOSPATIAL or this link
 /geospatial
 
-# supplemental appendix notebooks, figures and tables: kept locally, available on request (PI, 2026-10-16)
-workflow/Appendix/
-
 # archive of superseded work: moved here 2026-10-27, nothing deleted (see archive/README.md)
 /archive/
 
 # old experiment scripts from the git-ignored sandbox era (moved to archive/tests/code, PI 2026-10-16)
 /tests/code/
 
-# Regional ghost-forest projection (regional_projection/): only the final product is tracked — code/ (incl. code/rates, the
-# rates-calibration chain), figures/, docs/ and data/ (small inputs, the rate file, validation snapshots, MANIFEST.md).
-# Raw downloads, run outputs, large arrays (data/large, listed in MANIFEST.md with checksums), legacy/ and archive/ stay local.
-# hb/ and start_paths/ are untracked working areas (last tracked copy: tag legacy-code = a5c9aba); what the chain read from
-# them was copied into regional_projection/ on 2026-11-10 (Aidan: only the final product in the repo).
-*.npz
-*.parquet
-*.pkl
-*.log
-*.tif
-*.tiff
+# The public repo holds the Treedetect package and its models only (Aidan, 2026-12-03). The paper workflow and the
+# regional projection stay on disk, untracked: they are archived with the paper, not with the package.
+/regional_projection/
+/workflow/
 /hb/
 /start_paths/
-!/regional_projection/README.md
-!/regional_projection/.gitignore
-!/regional_projection/code/
-!/regional_projection/code/**
-!/regional_projection/figures/
-!/regional_projection/figures/**
-!/regional_projection/docs/
-!/regional_projection/docs/**
-!/regional_projection/data/
-!/regional_projection/data/**
-# ...except these, which stay local even inside the tracked folders
-/regional_projection/outputs/
-/regional_projection/archive/
-/regional_projection/legacy/
-/regional_projection/data/raw/
-/regional_projection/data/large/
-/regional_projection/**/*.npz
-/regional_projection/**/*.npy
-/regional_projection/**/*.parquet
-/regional_projection/**/__pycache__/
-/regional_projection/**/*.pyc
-/regional_projection/**/.DS_Store
-/regional_projection/**/*.tif.aux.xml
