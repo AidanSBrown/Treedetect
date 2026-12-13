@@ -55,7 +55,7 @@ def split_raster_into_patches(input_raster_path, output_dir, real_world_patch_si
         gsd = src.transform[0]
         if gsd <= 0:
             raise ValueError("Could not determine a valid GSD from the raster.")
-                
+
         # Calculate patch size in pixels
         patch_size_px = math.ceil(real_world_patch_size_m / gsd)
         print(f"Input Raster: {os.path.basename(input_raster_path)}")
@@ -71,7 +71,7 @@ def split_raster_into_patches(input_raster_path, output_dir, real_world_patch_si
             for row in range(0, src.height, patch_size_px):
                 # Define the window to read
                 window = Window(col, row, patch_size_px, patch_size_px)
-                
+
                 # Read the data from the window
                 # Note: This assumes a 3-band RGB raster. Modify if different.
                 # If the raster has an alpha band (4 bands), read only the first 3 (RGB).
@@ -151,7 +151,7 @@ def ls_json_to_deepforest(json_path: str, output_csv_path: str) -> pd.DataFrame:
         raw_image_path = task.get('image', '')
         if not raw_image_path and 'file_upload' in task:
             raw_image_path = task['file_upload']
-            
+
         image_name = os.path.basename(raw_image_path)
 
         # remove preceeding text before - in image_name, ex removing cb7611cf- (this is a relic of label studio)
@@ -163,20 +163,20 @@ def ls_json_to_deepforest(json_path: str, output_csv_path: str) -> pd.DataFrame:
                 # Isolate bounding box geometries, ignore other annotation types
                 if result.get('type') != 'rectanglelabels':
                     continue
-                
+
                 original_width = result['original_width']
                 original_height = result['original_height']
                 val = result['value']
-                
+
                 # Execute conversion from percentage to absolute pixels
                 xmin = int((val['x'] / 100.0) * original_width)
                 ymin = int((val['y'] / 100.0) * original_height)
                 xmax = int(xmin + ((val['width'] / 100.0) * original_width))
                 ymax = int(ymin + ((val['height'] / 100.0) * original_height))
-                
+
                 # Extract class label, default to 'Tree' if missing
                 label = val['rectanglelabels'][0] if val.get('rectanglelabels') else 'Tree'
-                
+
                 # Extract score if dealing with model pre-annotations, default to 1.0 for manual
                 score = result.get('score', 1.0)
 
@@ -198,7 +198,7 @@ def ls_json_to_deepforest(json_path: str, output_csv_path: str) -> pd.DataFrame:
         print(f"Successfully exported {len(df)} annotations to {output_csv_path}")
     else:
         print("Warning: No valid bounding boxes found in the JSON file.")
-        
+
     return df
 
 
@@ -324,10 +324,10 @@ def csvannotoshp(csv_path=None,
 def patch_size_from_raster(raster_path):
     """
     Get the patch size from a raster file based on its ground sampling distance (GSD).
-    
+
     Args:
         raster_path (str): Path to the raster file.
-        
+
     Returns:
         int: Patch size in pixels.
     """
@@ -347,7 +347,7 @@ def classify_shrub(csv = None, df = None, shrub_height_threshold=10):
     """
     if csv:
         df = pd.read_csv(csv)
-    
+
     df['veg_class'] = 'tree'
 
     df.loc[df['canopy_height'] < shrub_height_threshold, 'veg_class'] = 'shrub'
@@ -366,7 +366,8 @@ def getelevation(dem_path, df=None, csv_path=None, predictionscrs="EPSG:32618"):
     """
     bbox_df = pd.read_csv(csv_path) if csv_path else df.copy()   # copy: no setting-with-copy warnings
 
-    demcrs = rasterio.open(dem_path).crs.to_string()
+    with rasterio.open(dem_path) as probe:
+        demcrs = probe.crs.to_string()
     print(f"DEM CRS: {demcrs}, Predictions CRS: {predictionscrs}")
 
     # Prepare transformer if needed
@@ -394,25 +395,16 @@ def getelevation(dem_path, df=None, csv_path=None, predictionscrs="EPSG:32618"):
 
     with rasterio.open(dem_path) as dem:
         def get_single_elevation(xmin, ymin, xmax, ymax):
-            try:
-                # elevation at the crown's centre pixel
-                center_x = (xmin + xmax) / 2
-                center_y = (ymin + ymax) / 2
-                
-                # Check boundaries before indexing to prevent crashes
-                r, c = dem.index(center_x, center_y)
-                if r < 0 or c < 0 or r >= dem.shape[0] or c >= dem.shape[1]:
-                    return np.nan
-                
-                # We default to extracting the center point window for consistency
-                elevation = dem.read(1, window=((r, r + 1), (col_start := c, col_start + 1)))
-                if elevation.size > 0:
-                    val = float(elevation[0, 0])
-                    return val if val != dem.nodata else np.nan
+            # elevation at the crown's centre pixel; NaN for a missing box, off the raster, or nodata
+            center_x = (xmin + xmax) / 2
+            center_y = (ymin + ymax) / 2
+            if not (np.isfinite(center_x) and np.isfinite(center_y)):
                 return np.nan
-            except Exception:
-                # Graceful handling for out-of-bounds coordinate math
+            r, c = dem.index(center_x, center_y)
+            if r < 0 or c < 0 or r >= dem.shape[0] or c >= dem.shape[1]:
                 return np.nan
+            val = float(dem.read(1, window=((r, r + 1), (c, c + 1)))[0, 0])
+            return val if val != dem.nodata else np.nan
 
         bbox_df['elevation'] = bbox_df.apply(
             lambda row: get_single_elevation(
@@ -447,49 +439,45 @@ def height_from_chm(chm_path, csv_path = None, df = None, save = False):
     Returns:
         The DataFrame with a ``canopy_height`` column; NaN off the raster, on nodata and on the float32 nodata sentinel.
     """
-    try:
-        df = pd.read_csv(csv_path) if csv_path else df
+    df = pd.read_csv(csv_path) if csv_path else df
 
-        # Calculate centroids
-        df['centroid_x'] = (df['xmin'] + df['xmax']) / 2
-        df['centroid_y'] = (df['ymin'] + df['ymax']) / 2
+    # Calculate centroids
+    df['centroid_x'] = (df['xmin'] + df['xmax']) / 2
+    df['centroid_y'] = (df['ymin'] + df['ymax']) / 2
 
-        # Create GeoDataFrame
-        gdf = gpd.GeoDataFrame(
-            df,
-            geometry=gpd.points_from_xy(df['centroid_x'], df['centroid_y']),
-            crs='EPSG:32618'
-        )
+    # Create GeoDataFrame
+    gdf = gpd.GeoDataFrame(
+        df,
+        geometry=gpd.points_from_xy(df['centroid_x'], df['centroid_y']),
+        crs='EPSG:32618'
+    )
 
-        with rasterio.open(chm_path) as chm:
-            chm_crs = chm.crs
+    with rasterio.open(chm_path) as chm:
+        chm_crs = chm.crs
 
-            if gdf.crs != chm_crs:
-                print(f"Reprojecting from {gdf.crs} to {chm_crs}")
-                gdf = gdf.to_crs(chm_crs)
+        if gdf.crs != chm_crs:
+            print(f"Reprojecting from {gdf.crs} to {chm_crs}")
+            gdf = gdf.to_crs(chm_crs)
 
-            # Extract height statistics
-            zs = zonal_stats(gdf, chm_path, stats=['max'])
-            # NaN where there is no measurement: off the raster (rasterstats pads with 0 there), on declared
-            # nodata (None), or on the float32 nodata sentinel (-3.4e38) some DSMs leak without declaring it
-            h = np.array([stat['max'] if stat['max'] is not None else np.nan for stat in zs], dtype=float)
-            h[h < -1e30] = np.nan
-            h[_outside(gdf, chm.bounds)] = np.nan
-            df['canopy_height'] = h
+        # Extract height statistics
+        zs = zonal_stats(gdf, chm_path, stats=['max'])
+        # NaN where there is no measurement: off the raster (rasterstats pads with 0 there), on declared
+        # nodata (None), or on the float32 nodata sentinel (-3.4e38) some DSMs leak without declaring it
+        h = np.array([stat['max'] if stat['max'] is not None else np.nan for stat in zs], dtype=float)
+        h[h < -1e30] = np.nan
+        h[_outside(gdf, chm.bounds)] = np.nan
+        df['canopy_height'] = h
 
-        # Cleanup and save
-        df.drop(columns=['centroid_x', 'centroid_y'], inplace=True)
+    # Cleanup and save
+    df.drop(columns=['centroid_x', 'centroid_y'], inplace=True)
 
-        if save:
-            df.to_csv(csv_path, index=False)
-        return df
+    if save:
+        df.to_csv(csv_path, index=False)
+    return df
 
-    except Exception as e:
-        print(f"Error processing heights: {e}")
-        return None
-    
+
 def marsh_distance(marshdistpath, csv_path = None, df = None, save = False):
-    
+
     """
     Distance to marsh (m) at each crown's centre, from a distance-to-marsh raster.
 
@@ -502,91 +490,72 @@ def marsh_distance(marshdistpath, csv_path = None, df = None, save = False):
     Returns:
         The DataFrame with a ``marsh_dist`` column; NaN for crowns off the raster or on nodata.
     """
-    try:
-        df = pd.read_csv(csv_path) if csv_path else df
+    df = pd.read_csv(csv_path) if csv_path else df
 
-        # Calculate centroids
-        df['centroid_x'] = (df['xmin'] + df['xmax']) / 2
-        df['centroid_y'] = (df['ymin'] + df['ymax']) / 2
+    # Calculate centroids
+    df['centroid_x'] = (df['xmin'] + df['xmax']) / 2
+    df['centroid_y'] = (df['ymin'] + df['ymax']) / 2
 
-        # Create GeoDataFrame
-        gdf = gpd.GeoDataFrame(
-            df,
-            geometry=gpd.points_from_xy(df['centroid_x'], df['centroid_y']),
-            crs='EPSG:32618'
-        )
+    # Create GeoDataFrame
+    gdf = gpd.GeoDataFrame(
+        df,
+        geometry=gpd.points_from_xy(df['centroid_x'], df['centroid_y']),
+        crs='EPSG:32618'
+    )
 
-        with rasterio.open(marshdistpath) as chm:
-            chm_crs = chm.crs
+    with rasterio.open(marshdistpath) as chm:
+        chm_crs = chm.crs
 
-            if gdf.crs != chm_crs:
-                print(f"Reprojecting from {gdf.crs} to {chm_crs}")
-                gdf = gdf.to_crs(chm_crs)
+        if gdf.crs != chm_crs:
+            print(f"Reprojecting from {gdf.crs} to {chm_crs}")
+            gdf = gdf.to_crs(chm_crs)
 
-            # Extract distance statistics
-            zs = zonal_stats(gdf, marshdistpath, stats=['max'])
-            # NaN (not 0) where the crown is off the raster or on nodata: 0 would read as 'in the marsh'
-            d = np.array([stat['max'] if stat['max'] is not None else np.nan for stat in zs], dtype=float)
-            d[_outside(gdf, chm.bounds)] = np.nan
-            df['marsh_dist'] = d
+        # Extract distance statistics
+        zs = zonal_stats(gdf, marshdistpath, stats=['max'])
+        # NaN (not 0) where the crown is off the raster or on nodata: 0 would read as 'in the marsh'
+        d = np.array([stat['max'] if stat['max'] is not None else np.nan for stat in zs], dtype=float)
+        d[_outside(gdf, chm.bounds)] = np.nan
+        df['marsh_dist'] = d
 
-        # Cleanup and save
-        df.drop(columns=['centroid_x', 'centroid_y'], inplace=True)
-        
-        if save:
-            df.to_csv(csv_path, index=False)
-        return df
+    # Cleanup and save
+    df.drop(columns=['centroid_x', 'centroid_y'], inplace=True)
 
-    except Exception as e:
-        print(f"Error processing heights: {e}")
-        return None
+    if save:
+        df.to_csv(csv_path, index=False)
+    return df
+
 
 
 def z_elevation(site, csv_path=None, df=None, datums=None):
     """
     Add the tidal elevation index Z* = (elevation - MSL) / (MHW - MSL) and a ``site_id`` column.
 
+    Z* puts elevations from different tidal ranges on one scale: 0 at mean sea level, 1 at mean high water.
+
     Args:
         site (str): site id; selects the datums.
         csv_path (str): Path to CSV file (optional)
         df (pd.DataFrame): DataFrame to process (optional, but one needed).
-        datums (dict): ``{site: (MSL, MHW)}`` in the DEM's vertical datum (m NAVD88 for the Gedan Lab
-            sites). Defaults to the built-in table of the five study sites (2021-2025 means, NAVD88).
+        datums (dict): ``{site: (MSL, MHW)}`` in the DEM's vertical datum (m). Defaults to
+            ``Treedetect.sites.DATUMS`` (the Gedan Lab sites, 2021-2025 means, m NAVD88).
 
     Returns:
         pd.DataFrame: a fresh-indexed copy with ``site_id`` and ``z_elevation`` added.
+
+    Raises:
+        KeyError: no datums for ``site``.
     """
     if csv_path:
         df = pd.read_csv(csv_path)
-
-    if datums is not None:
-        if site not in datums:
-            raise KeyError(f"no datums for site {site!r}; known: {sorted(datums)}")
-        msl, mhw = datums[site]
-        out = df.reset_index(drop=True).copy()
-        out['site_id'] = site
-        out['z_elevation'] = (out['elevation'] - msl) / (mhw - msl)
-        return out
-
-    from Treedetect.sites import DATUMS, MHHW  # the one copy of the study-site datums
-    tidal_df = pd.DataFrame({'site_id': list(MHHW),
-                             'msl_elevation': [DATUMS[k][0] for k in MHHW],
-                             'mhw_elevation': [DATUMS[k][1] for k in MHHW],
-                             'mhhw_elevation': [MHHW[k] for k in MHHW]})
-
-    df['site_id'] = site
-    combined_df = pd.merge(df, tidal_df, left_on='site_id', right_on='site_id', how='left')
-
-    # Use combined_df['elevation'], NOT df['elevation']: pd.merge returns a fresh 0..n-1 index, so
-    # subtracting df['elevation'] (which keeps the caller's original/filtered index) aligns by label
-    # and yields all-NaN whenever df was a filtered slice. That was the empty-z_elevation bug.
-    combined_df['z_elevation'] = (combined_df['elevation'] - combined_df['msl_elevation']) / \
-                                 (combined_df['mhw_elevation'] - combined_df['msl_elevation'])
-
-    # keep site_id (identity column); only drop the tidal helper columns
-    combined_df.drop(columns=['msl_elevation', 'mhw_elevation', 'mhhw_elevation'], inplace=True)
-
-    return combined_df
+    if datums is None:
+        from Treedetect.sites import DATUMS as datums
+    if site not in datums:
+        raise KeyError(f"no datums for site {site!r}; known: {sorted(datums)}. Pass datums={{site: (MSL, MHW)}}.")
+    msl, mhw = datums[site]
+    out = df.reset_index(drop=True).copy()
+    out['site_id'] = site
+    out['z_elevation'] = (out['elevation'] - msl) / (mhw - msl)
+    return out
 
 def preprocess(csv, chm_path = None, dtm_path = None, img_path = None, dem = None, site = None, outpath = None, shrub_height_threshold = 10, datums=None):
     """
@@ -656,7 +625,7 @@ def get_salinity(srp_path, df=None, csv_path=None, predictions_crs="EPSG:32618")
         raster_height = src.height
         raster_width = src.width
         nodata_val = src.nodata
-    
+
     print(f"SRP CRS: {srp_crs}, Predictions CRS: {predictions_crs}")
 
     transformer = None
@@ -686,7 +655,7 @@ def get_salinity(srp_path, df=None, csv_path=None, predictions_crs="EPSG:32618")
     # 4. Extract Salinity
     # We open the file once and process the dataframe
     with rasterio.open(srp_path) as src:
-        
+
         def extract_value(row):
             xmin, ymin, xmax, ymax = row['x_min_p'], row['y_min_p'], row['x_max_p'], row['y_max_p']
 
@@ -723,7 +692,7 @@ def get_salinity(srp_path, df=None, csv_path=None, predictions_crs="EPSG:32618")
 
             if np.any(valid_mask):
                 return float(np.nanmean(data[valid_mask]))
-            
+
             return np.nan
 
         bbox_df['salinity'] = bbox_df.apply(extract_value, axis=1)

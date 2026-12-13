@@ -103,3 +103,28 @@ def test_preprocess_chain(tmp_path, dem, chm):
     assert df.elevation.iloc[0] == 3.0 and df.canopy_height.iloc[0] == pytest.approx(10.0) and df.marsh_dist.iloc[0] == 33.0
     assert df.veg_class.iloc[0] == "tree" and df.z_elevation.iloc[0] == pytest.approx((3.0 - 0.099) / (0.438 - 0.099))
     assert pd.read_csv(csv).shape[1] == 5  # outpath given -> the input CSV is left alone
+
+
+def test_z_elevation_covers_every_site_with_datums():
+    """Deal Island (di) has datums in Treedetect.sites, so it gets Z* (it used to come back NaN)."""
+    from Treedetect.sites import DATUMS
+    for site, (msl, mhw) in DATUMS.items():
+        assert z_elevation(site=site, df=pd.DataFrame({"elevation": [mhw]})).z_elevation.iloc[0] == pytest.approx(1.0), site
+    with pytest.raises(KeyError, match="no datums"):
+        z_elevation(site="zz", df=pd.DataFrame({"elevation": [1.0]}))
+
+
+def test_missing_raster_is_a_clear_error(tmp_path):
+    """A wrong raster path raises instead of printing and returning None (which surfaced later as an AttributeError)."""
+    import rasterio
+    df = box_df([_box_at(WEST + 5, NORTH - 5)])
+    for fn in (height_from_chm, marsh_distance):
+        with pytest.raises(rasterio.errors.RasterioIOError):
+            fn(str(tmp_path / "missing.tif"), df=df.copy())
+
+
+def test_getelevation_tolerates_missing_boxes(dem):
+    df = box_df([_box_at(WEST + 9, NORTH - 7)])
+    df.loc[1] = [np.nan, np.nan, np.nan, np.nan, "Alive"]
+    out = getelevation(dem, df=df)
+    assert out.elevation.iloc[0] == 3.0 and np.isnan(out.elevation.iloc[1])

@@ -266,7 +266,7 @@ def build_parser():
     ge.add_argument("--chm", help="canopy-height raster (CHM or floor-to-zero DSM) -> canopy_height, veg_class")
     ge.add_argument("--dtm", help="distance-to-marsh raster (m) -> marsh_dist")
     ge.add_argument("--msl", type=float, help="site mean sea level (m, the DEM's datum) for Z*")
-    ge.add_argument("--mhw", type=float, help="site mean high water (m) for Z*; without --msl/--mhw the built-in table is used")
+    ge.add_argument("--mhw", type=float, help="site mean high water (m, the DEM's vertical datum) for Z*; without --msl/--mhw, built-in values cover pc gi ms mb mn di, other sites get no Z*")
     ge.add_argument("--shrub_height", type=float, default=10.0, help="height (m) below which a crown is a shrub (default 10)")
     ge.add_argument("--marsh", help="mapped marsh: polygon file, or a raster with --marsh_kind raster_eq --marsh_value V")
     ge.add_argument("--marsh_kind", choices=["polygon", "raster_eq"], default="polygon")

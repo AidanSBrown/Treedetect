@@ -25,7 +25,7 @@ DATUMS = {
     "gi": (0.099, 0.438),
 }
 
-# MHHW (m NAVD88), kept for the legacy z_elevation table
+# MHHW (m NAVD88) at the same gauges, for reference
 MHHW = {"pc": 0.739, "ms": 0.421, "mb": 0.421, "mn": 0.779, "gi": 0.497}
 
 # site-max salinity (ppt), the community model's salinity covariate

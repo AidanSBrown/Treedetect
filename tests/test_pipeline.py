@@ -57,3 +57,14 @@ def test_run_site_years_serial_and_parallel(inputs):
     parallel = run_site_years(jobs, workers=2)
     pd.testing.assert_frame_equal(serial, parallel)
     assert serial.year.tolist() == [2024, 2025] and serial.n_kept.tolist() == [1, 1] and serial.marsh.tolist() == [1, 1]
+
+
+def test_missing_chm_raises_file_not_found(inputs):
+    import rasterio
+    with pytest.raises(rasterio.errors.RasterioIOError):
+        georeference_site_year(inputs["raw"], inputs["tile"], "aa", 2025, chm=inputs["dem"] + ".missing")
+
+
+def test_built_in_datums_cover_deal_island(inputs):
+    kept, _ = georeference_site_year(inputs["raw"], inputs["tile"], "di", 2026, dem=inputs["dem"])
+    assert kept.z_elevation.notna().all()
