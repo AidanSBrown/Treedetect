@@ -7,18 +7,37 @@ on:
 
 jobs:
   test:
+    name: tests (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: ${{ matrix.python }}
+          enable-cache: true
+      - name: Install (locked)
+        run: uv sync --locked
+      - name: Lint
+        run: uv run ruff check src tests examples
+      - name: Test (no private data or weights)
+        run: uv run pytest -m "not weights"
+      - name: Build
+        run: uv build
+
+  latest-deps:
+    # what a new `pip install treedetect` resolves today, rather than the lock
+    name: tests (latest dependencies)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
         with:
-          python-version: "3.12"
-          enable-cache: true
-      - name: Install
-        run: uv sync --locked
-      - name: Lint
-        run: uv run ruff check src tests
-      - name: Test (no private data or weights)
+          python-version: "3.13"
+      - name: Install (newest allowed versions)
+        run: uv sync --upgrade
+      - name: Test
         run: uv run pytest -m "not weights"
-      - name: Build
-        run: uv build

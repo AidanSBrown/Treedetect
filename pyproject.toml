@@ -5,7 +5,7 @@ description = "Detect, classify (alive/dead), georeference, attribute and track 
 authors = [{ name = "Aidan Brown", email = "aidansbrown@gwu.edu" }]
 license = "MIT"
 license-files = ["LICENSE"]
-requires-python = ">=3.12,<3.13"
+requires-python = ">=3.12,<3.14"
 readme = "README.md"
 keywords = ["drone", "UAV", "tree detection", "tree mortality", "ghost forest", "coastal forest", "DeepForest",
             "remote sensing", "ecology", "tracking"]
@@ -15,11 +15,12 @@ classifiers = [
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Scientific/Engineering :: GIS",
     "Topic :: Scientific/Engineering :: Image Recognition",
 ]
 dependencies = [
-    "numpy<2",
+    "numpy>=1.26",
     "pandas>=2.3.2",
     "deepforest>=1.5.2,<2",
     "albumentations<1.4.0",

@@ -367,51 +367,28 @@ def getelevation(dem_path, df=None, csv_path=None, predictionscrs="EPSG:32618"):
         demcrs = probe.crs.to_string()
     print(f"DEM CRS: {demcrs}, Predictions CRS: {predictionscrs}")
 
-    # Prepare transformer if needed
-    if predictionscrs != demcrs:
-        predictproj = pyproj.CRS(predictionscrs)
-        demproj = pyproj.CRS(demcrs)
-        transformer = pyproj.Transformer.from_crs(predictproj, demproj, always_xy=True)
-    else:
-        transformer = None
+    xmin, ymin = bbox_df['xmin'].to_numpy(float), bbox_df['ymin'].to_numpy(float)
+    xmax, ymax = bbox_df['xmax'].to_numpy(float), bbox_df['ymax'].to_numpy(float)
+    if predictionscrs != demcrs:      # box corners into the DEM's CRS
+        transformer = pyproj.Transformer.from_crs(pyproj.CRS(predictionscrs), pyproj.CRS(demcrs), always_xy=True)
+        xmin, ymin = transformer.transform(xmin, ymin)
+        xmax, ymax = transformer.transform(xmax, ymax)
+    center_x, center_y = (xmin + xmax) / 2, (ymin + ymax) / 2
 
-    # Compute projected bounding boxes
-    def convert_bbox(row):
-        xmin, ymin, xmax, ymax = row['xmin'], row['ymin'], row['xmax'], row['ymax']
-        if transformer:
-            xmin_proj, ymin_proj = transformer.transform(xmin, ymin)
-            xmax_proj, ymax_proj = transformer.transform(xmax, ymax)
-        else:
-            xmin_proj, ymin_proj = xmin, ymin
-            xmax_proj, ymax_proj = xmax, ymax
-        return xmin_proj, ymin_proj, xmax_proj, ymax_proj
-
-    bbox_df[['xmin_proj', 'ymin_proj', 'xmax_proj', 'ymax_proj']] = bbox_df.apply(
-        convert_bbox, axis=1, result_type='expand'
-    )
-
+    # elevation at each crown's centre pixel; NaN for a missing box, off the raster, or nodata
+    elevation = np.full(len(bbox_df), np.nan)
+    ok = np.isfinite(center_x) & np.isfinite(center_y)
     with rasterio.open(dem_path) as dem:
-        def get_single_elevation(xmin, ymin, xmax, ymax):
-            # elevation at the crown's centre pixel; NaN for a missing box, off the raster, or nodata
-            center_x = (xmin + xmax) / 2
-            center_y = (ymin + ymax) / 2
-            if not (np.isfinite(center_x) and np.isfinite(center_y)):
-                return np.nan
-            r, c = dem.index(center_x, center_y)
-            if r < 0 or c < 0 or r >= dem.shape[0] or c >= dem.shape[1]:
-                return np.nan
-            val = float(dem.read(1, window=((r, r + 1), (c, c + 1)))[0, 0])
-            return val if val != dem.nodata else np.nan
-
-        bbox_df['elevation'] = bbox_df.apply(
-            lambda row: get_single_elevation(
-                row['xmin_proj'],
-                row['ymin_proj'],
-                row['xmax_proj'],
-                row['ymax_proj']
-            ),
-            axis=1
-        )
+        band = dem.read(1)
+        rows, cols = rasterio.transform.rowcol(dem.transform, center_x[ok], center_y[ok])
+        rows, cols = np.asarray(rows, int), np.asarray(cols, int)
+        inside = (rows >= 0) & (cols >= 0) & (rows < band.shape[0]) & (cols < band.shape[1])
+        idx = np.flatnonzero(ok)[inside]
+        vals = band[rows[inside], cols[inside]].astype(float)
+        if dem.nodata is not None:
+            vals[vals == dem.nodata] = np.nan
+        elevation[idx] = vals
+    bbox_df['elevation'] = elevation
 
     # Clean up spatial scratch columns
     bbox_df.drop(columns=['xmin_proj', 'ymin_proj', 'xmax_proj', 'ymax_proj', 'geometry'], inplace=True, errors='ignore')
