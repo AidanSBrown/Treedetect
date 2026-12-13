@@ -3,7 +3,7 @@
 **Treedetect** turns drone orthomosaics of a forest into individual, georeferenced trees, each labelled
 **alive** or **dead**, and follows the same trees across yearly flights. It was built for the
 [Gedan Lab](https://gedanlab.com/)'s work on coastal tree mortality and the forest-to-marsh transition along the
-Mid-Atlantic coast, and applies to other forests and mortality events such as fire or drought.
+Mid-Atlantic coast, and the pipeline applies to other forests and mortality events such as fire or drought.
 
 Two [DeepForest](https://github.com/weecology/deepforest) detectors, one trained on living crowns and one on
 standing-dead snags, run over each tile. Where they disagree, a crop classifier decides alive or dead. The package
@@ -29,6 +29,12 @@ pip install treedetect
 ```
 
 Python 3.12. The distribution is `treedetect`; the import name is `Treedetect`.
+
+**Inputs.** An RGB(A) GeoTIFF orthomosaic in a projected CRS in metres (for example the local UTM zone); crown
+boxes take that CRS. Elevation, canopy-height and marsh layers can be in any CRS and are reprojected. Z\* needs the
+site's mean sea level and mean high water in the DEM's vertical datum; built-in values cover the Gedan Lab sites.
+The released weights were trained on Mid-Atlantic coastal forest; validate them, or retrain, before using them
+elsewhere.
 
 ## Examples
 

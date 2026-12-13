@@ -68,3 +68,27 @@ def test_missing_chm_raises_file_not_found(inputs):
 def test_built_in_datums_cover_deal_island(inputs):
     kept, _ = georeference_site_year(inputs["raw"], inputs["tile"], "di", 2026, dem=inputs["dem"])
     assert kept.z_elevation.notna().all()
+
+
+def test_other_utm_zone_end_to_end(tmp_path):
+    """A flight in UTM 17N: the boxes take the ortho's CRS, rasters in that CRS are read, and a marsh layer stored
+    in lon/lat is reprojected (this used to give NaN elevation and Z* silently, everything assumed EPSG:32618)."""
+    z17 = "EPSG:32617"
+    tile = make_raster(tmp_path / "tile.tif", np.zeros((3, 80, 100), np.uint8), crs=z17)
+    dem = make_raster(tmp_path / "dem.tif", np.tile(np.arange(20, dtype=np.float32)[:, None], (1, 25)), res=2.0, crs=z17)
+    chm = make_raster(tmp_path / "chm.tif", np.tile((np.arange(100, dtype=np.float32) / 4)[None, :], (80, 1)), crs=z17)
+    marsh = tmp_path / "marsh.shp"
+    gpd.GeoDataFrame(geometry=[box(WEST, NORTH - 5, WEST + 5, NORTH)], crs=z17).to_crs(4326).to_file(marsh)
+    raw = box_df([(40, 10, 44, 14), (2, 2, 6, 6)], label="Alive", score=0.9)
+    kept, counts = georeference_site_year(raw, tile, "aa", 2025, dem=dem, chm=chm, datums={"aa": (0.0, 2.0)},
+                                          rules=[{"kind": "marsh", "reason": "marsh", "layer": (str(marsh), "polygon", None)}])
+    assert counts == {"kept": 1, "marsh": 1}
+    row = kept.iloc[0]
+    assert row.elevation == 3.0 and row.canopy_height == pytest.approx(10.5) and row.z_elevation == pytest.approx(1.5)
+
+
+def test_geographic_ortho_is_refused(tmp_path):
+    tile = make_raster(tmp_path / "tile.tif", np.zeros((3, 10, 10), np.uint8), res=0.0001, west=-75.5, north=38.0,
+                       crs="EPSG:4326")
+    with pytest.raises(ValueError, match="geographic CRS"):
+        georeference_site_year(box_df([(1, 1, 3, 3)]), tile, "aa", 2025)

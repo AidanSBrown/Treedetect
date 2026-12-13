@@ -202,7 +202,7 @@ def ls_json_to_deepforest(json_path: str, output_csv_path: str) -> pd.DataFrame:
     return df
 
 
-def removemarsh(marshshp, tile_path, csv=None, df=None, plotverify=False):
+def removemarsh(marshshp, tile_path, csv=None, df=None, plotverify=False, crs="EPSG:32618"):
     """
     Remove marsh predictions with your predictions csv and marsh shp file
 
@@ -224,10 +224,10 @@ def removemarsh(marshshp, tile_path, csv=None, df=None, plotverify=False):
     df_predictions['geometry'] = df_predictions.apply(
         lambda row: box(row['xmin'], row['ymin'], row['xmax'], row['ymax']), axis=1)
 
-    gdf_predictions = gpd.GeoDataFrame(df_predictions, geometry='geometry', crs="EPSG:32618")
+    gdf_predictions = gpd.GeoDataFrame(df_predictions, geometry='geometry', crs=crs)
 
     marsh_area = gpd.read_file(marshshp)
-    marsh_area.set_crs("EPSG:32618", inplace=True)
+    marsh_area = marsh_area.set_crs(crs) if marsh_area.crs is None else marsh_area.to_crs(crs)
 
     predictions_in_marsh_indices = []
 
@@ -289,7 +289,8 @@ def csvannotoshp(csv_path=None,
                  df=None,
                  output_path=None, 
                  image_path=None, 
-                 flip_y=False):
+                 flip_y=False,
+                 crs="EPSG:32618"):
     """"Specify image_path if needing to flip bounds when using QGIS"""
     csv = pd.read_csv(csv_path) if csv_path else df
 
@@ -309,7 +310,7 @@ def csvannotoshp(csv_path=None,
         box_geom = box(row['xmin'], row['ymin'], row['xmax'], row['ymax'])
         box_geoms.append(box_geom)
 
-    gdf = gpd.GeoDataFrame(csv, geometry=box_geoms, crs="EPSG:32618")
+    gdf = gpd.GeoDataFrame(csv, geometry=box_geoms, crs=crs)
     gdf.to_file(filename=output_path, driver='ESRI Shapefile')
 
 # # # # Convert shapefile to csv # # # #
@@ -426,7 +427,7 @@ def _outside(points, bounds):
     return (x < bounds.left) | (x > bounds.right) | (y < bounds.bottom) | (y > bounds.top)
 
 
-def height_from_chm(chm_path, csv_path = None, df = None, save = False):
+def height_from_chm(chm_path, csv_path = None, df = None, save = False, crs = "EPSG:32618"):
     """
     Canopy height (m) at each crown's centre, from a canopy-height raster (a CHM, or a DSM whose floor is set to 0).
 
@@ -435,6 +436,7 @@ def height_from_chm(chm_path, csv_path = None, df = None, save = False):
         csv_path (str): CSV of crown boxes (or pass df).
         df (pd.DataFrame): crown boxes (xmin, ymin, xmax, ymax).
         save (bool): also overwrite csv_path with the result.
+        crs (str): CRS of the crown boxes; the raster may be in another CRS.
 
     Returns:
         The DataFrame with a ``canopy_height`` column; NaN off the raster, on nodata and on the float32 nodata sentinel.
@@ -449,7 +451,7 @@ def height_from_chm(chm_path, csv_path = None, df = None, save = False):
     gdf = gpd.GeoDataFrame(
         df,
         geometry=gpd.points_from_xy(df['centroid_x'], df['centroid_y']),
-        crs='EPSG:32618'
+        crs=crs
     )
 
     with rasterio.open(chm_path) as chm:
@@ -476,7 +478,7 @@ def height_from_chm(chm_path, csv_path = None, df = None, save = False):
     return df
 
 
-def marsh_distance(marshdistpath, csv_path = None, df = None, save = False):
+def marsh_distance(marshdistpath, csv_path = None, df = None, save = False, crs = "EPSG:32618"):
 
     """
     Distance to marsh (m) at each crown's centre, from a distance-to-marsh raster.
@@ -486,6 +488,7 @@ def marsh_distance(marshdistpath, csv_path = None, df = None, save = False):
         csv_path (str): CSV of crown boxes (or pass df).
         df (pd.DataFrame): crown boxes (xmin, ymin, xmax, ymax).
         save (bool): also overwrite csv_path with the result.
+        crs (str): CRS of the crown boxes; the raster may be in another CRS.
 
     Returns:
         The DataFrame with a ``marsh_dist`` column; NaN for crowns off the raster or on nodata.
@@ -500,7 +503,7 @@ def marsh_distance(marshdistpath, csv_path = None, df = None, save = False):
     gdf = gpd.GeoDataFrame(
         df,
         geometry=gpd.points_from_xy(df['centroid_x'], df['centroid_y']),
-        crs='EPSG:32618'
+        crs=crs
     )
 
     with rasterio.open(marshdistpath) as chm:

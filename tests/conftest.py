@@ -25,7 +25,7 @@ CRS = "EPSG:32618"
 WEST, NORTH = 470000.0, 4313040.0  # top-left corner of every synthetic raster
 
 
-def make_raster(path, data, res=0.5, nodata=None, west=WEST, north=NORTH, dtype=None):
+def make_raster(path, data, res=0.5, nodata=None, west=WEST, north=NORTH, dtype=None, crs=CRS):
     """Write `data` ((rows, cols) or (bands, rows, cols)) as a GeoTIFF at `path`; returns str(path)."""
     data = np.asarray(data)
     if data.ndim == 2:
@@ -33,7 +33,7 @@ def make_raster(path, data, res=0.5, nodata=None, west=WEST, north=NORTH, dtype=
     dtype = dtype or data.dtype
     with rasterio.open(
         str(path), "w", driver="GTiff", height=data.shape[1], width=data.shape[2], count=data.shape[0],
-        dtype=dtype, crs=CRS, transform=from_origin(west, north, res, res), nodata=nodata,
+        dtype=dtype, crs=crs, transform=from_origin(west, north, res, res), nodata=nodata,
     ) as dst:
         dst.write(data.astype(dtype))
     return str(path)

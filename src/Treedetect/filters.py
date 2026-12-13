@@ -64,7 +64,7 @@ def rule_hits(df, rule, year=None, crs=CRS):
         return np.zeros(len(df), dtype=bool)
     query = rule.get("query")
     if kind == "marsh":
-        return np.asarray(marsh_flags(df, rule["layer"]), dtype=bool)
+        return np.asarray(marsh_flags(df, rule["layer"], crs=crs), dtype=bool)
     if kind == "exclusion_from_year":
         if year is None:
             raise ValueError("exclusion_from_year needs the flight year")

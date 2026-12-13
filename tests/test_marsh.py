@@ -55,3 +55,17 @@ def test_removemarsh_agrees_with_marsh_flags(tmp_path):
     gpd.GeoDataFrame(geometry=[box(WEST, NORTH - 10, WEST + 10, NORTH)], crs=CRS).to_file(shp)
     kept = removemarsh(str(shp), tile_path=None, df=_boxes())
     assert kept.label.tolist() == ["Alive", "Alive"] and len(kept) == 2
+
+
+def test_raster_layer_in_another_crs(tmp_path):
+    """Box points are transformed into the raster's CRS before sampling."""
+    from pyproj import Transformer
+    arr = np.zeros((40, 40), np.uint8)
+    arr[:10, :10] = 1
+    to17 = Transformer.from_crs(CRS, "EPSG:32617", always_xy=True)
+    w17, n17 = to17.transform(WEST, NORTH)
+    ras = make_raster(tmp_path / "marsh17.tif", arr, res=1.0, west=w17, north=n17, crs="EPSG:32617")
+    inside = box_df([(WEST + 4, NORTH - 6, WEST + 6, NORTH - 4)])
+    far = box_df([(WEST + 30, NORTH - 32, WEST + 32, NORTH - 30)])
+    assert marsh_flags(inside, (ras, "raster_eq", 1)).tolist() == [True]
+    assert marsh_flags(far, (ras, "raster_eq", 1)).tolist() == [False]
