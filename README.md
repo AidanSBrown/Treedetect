@@ -10,15 +10,15 @@ standing-dead snags, run over each tile. Where they disagree, a crop classifier 
 then georeferences each crown, attaches elevation, canopy height, a tidal elevation index and distance to marsh,
 removes detections in mapped marsh, and links crowns across years into per-tree life histories.
 
-![Live (green) and standing-dead (red) crown detections on a drone tile at Monie Bay, MD (2025)](docs/Mb_predictions.jpg)
+![Live (green) and standing-dead (red) crown detections on a drone tile at Monie Bay, MD (2025)](https://raw.githubusercontent.com/aidansbrown/Treedetect/v1.0.0/docs/Mb_predictions.jpg)
 
 *Live crowns (green) and standing-dead snags (red) at Monie Bay, Maryland (2025).*
 
-![Live (green) and standing-dead (red) crown detections on a drone tile at Milford Neck, DE (2026)](docs/milford_neck_predictions.jpg)
+![Live (green) and standing-dead (red) crown detections on a drone tile at Milford Neck, DE (2026)](https://raw.githubusercontent.com/aidansbrown/Treedetect/v1.0.0/docs/milford_neck_predictions.jpg)
 
 *Milford Neck, Delaware (2026).*
 
-![Detections with crown-segmentation masks at Phillips Creek, VA (2019)](docs/segmentexample.jpg)
+![Detections with crown-segmentation masks at Phillips Creek, VA (2019)](https://raw.githubusercontent.com/aidansbrown/Treedetect/v1.0.0/docs/segmentexample.jpg)
 
 *Crown outlines from [Segment Anything](https://github.com/facebookresearch/segment-anything), Phillips Creek, Virginia (2019).*
 
@@ -59,8 +59,8 @@ treedetect georef --raw tile_predictions.csv --image_path tile.tif --site pc --y
     --dem dem.tif --chm dsm_2025.tif --msl 0.077 --mhw 0.633 --marsh marsh.shp --output pc_2025_full.csv
 ```
 
-**Track trees across years.** [`examples/track_milford_neck.py`](examples/track_milford_neck.py) runs on the
-three example flights in [`examples/data`](examples/data) with no weights or rasters:
+**Track trees across years.** [`examples/track_milford_neck.py`](https://github.com/aidansbrown/Treedetect/blob/v1.0.0/examples/track_milford_neck.py) runs on the
+three example flights in [`examples/data`](https://github.com/aidansbrown/Treedetect/tree/v1.0.0/examples/data) with no weights or rasters:
 
 ```python
 from Treedetect.treetrack import track_trees, convert_wide_to_long
@@ -99,13 +99,13 @@ uv sync
 uv run pytest
 ```
 
-The tests need no private data or weights; [`tests/README.md`](tests/README.md) describes them.
+The tests need no private data or weights; [`tests/README.md`](https://github.com/aidansbrown/Treedetect/blob/v1.0.0/tests/README.md) describes them.
 
 ## Citation
 
-If you use Treedetect, please cite the archived release. [`CITATION.cff`](CITATION.cff) holds the metadata, and
+If you use Treedetect, please cite the archived release. [`CITATION.cff`](https://github.com/aidansbrown/Treedetect/blob/v1.0.0/CITATION.cff) holds the metadata, and
 each GitHub release is archived on Zenodo with its own DOI.
 
 ## License
 
-[MIT](LICENSE). The trained weights on Hugging Face carry their own model card.
+[MIT](https://github.com/aidansbrown/Treedetect/blob/v1.0.0/LICENSE). The trained weights on Hugging Face carry their own model card.
