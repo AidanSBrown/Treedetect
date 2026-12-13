@@ -49,6 +49,30 @@ def _cfg(name):
     return str(_files("Treedetect").joinpath("config", name))
 
 
+def _set_training_data(config, csv_annotations, validation_path=None):
+    """Point a DeepForest config at the training CSV and, when given, the validation CSV.
+
+    Images are read from each CSV's own folder (root_dir). Without a validation CSV the validation
+    entries are left empty, so DeepForest skips validation."""
+    config["train"]["csv_file"] = csv_annotations
+    config["train"]["root_dir"] = os.path.dirname(csv_annotations)
+    if validation_path:
+        config["validation"]["csv_file"] = validation_path
+        config["validation"]["root_dir"] = os.path.dirname(validation_path)
+
+
+def _training_callbacks(models_dir, run_name, patience, validate):
+    """Keep the best checkpoint by validation map_50 and stop early when it stalls.
+
+    Both need the map_50 that only validation logs, so without a validation CSV training runs for
+    max_epochs with no callbacks (EarlyStopping would otherwise raise when the metric is missing)."""
+    if not validate:
+        return None, []
+    checkpoint = ModelCheckpoint(monitor="map_50", dirpath=models_dir, filename=f"{run_name}-best",
+                                 save_top_k=1, mode="max")
+    return checkpoint, [checkpoint, EarlyStopping(monitor="map_50", patience=patience, mode="max")]
+
+
 class LiveModel:
 
     def __init__(self,
@@ -107,10 +131,7 @@ class LiveModel:
             A .ckpt model
         """
 
-        self.model.config["train"]["csv_file"] = csv_annotations
-        self.model.config["train"]["root_dir"] = os.path.dirname(csv_annotations)
-        self.model.config["validation"]["csv_file"] = validation_path
-        self.model.config["validation"]["root_dir"] = os.path.dirname(validation_path)
+        _set_training_data(self.model.config, csv_annotations, validation_path)
 
         self.model.config["batch_size"] = trainingparameters["batch_size"]
         self.model.config["workers"] = self.workers
@@ -120,24 +141,11 @@ class LiveModel:
         os.makedirs(models_dir, exist_ok=True)
 
         csv_logger = CSVLogger(save_dir=logs_dir, name=f"{run_name}_training_run")
-
-        checkpoint_callback = ModelCheckpoint(
-            monitor="map_50",
-            dirpath=models_dir,
-            filename=f"{run_name}-best",
-            save_top_k=1,
-            mode="max"
-        )
-
-        early_stopping_callback = EarlyStopping(
-            monitor="map_50",
-            patience=patience,
-            mode="max"
-        )
+        checkpoint_callback, callbacks = _training_callbacks(models_dir, run_name, patience, bool(validation_path))
 
         self.model.create_trainer(
             logger=csv_logger,
-            callbacks=[checkpoint_callback, early_stopping_callback],
+            callbacks=callbacks,
             max_epochs=max_epochs
         )
 
@@ -148,15 +156,14 @@ class LiveModel:
 
         # --- 4. Return the Path to the BEST Model ---
         # ModelCheckpoint knows the path to the best saved model
-        best_model_path = checkpoint_callback.best_model_path
+        best_model_path = checkpoint_callback.best_model_path if checkpoint_callback else ""
         print(f"The best model was automatically saved at: {best_model_path}")
 
         if best_model_path:
             best_model = main.deepforest.load_from_checkpoint(best_model_path)
             torch.save(best_model.model.state_dict(), os.path.join(models_dir, f"{run_name}-best.pth"))  # weights from the map_50-best epoch
         else:
-            print(f"No checkpoint was saved (map_50 never logged - did you pass a validation_path?); "
-                  f"{run_name}-best.pth will not be written.")
+            print(f"No best checkpoint (needs a validation_path, and map_50 > 0); only {run_name}-final.pth is written.")
 
         torch.save(self.model.model.state_dict(), os.path.join(models_dir, f"{run_name}-final.pth")) # this saves the final model after training, not necessarily the best one
 
@@ -285,8 +292,7 @@ class DeadModel:
         """
 
         # train model on csv
-        self.model.config["train"]["csv_file"] = (csv_annotations)
-        self.model.config["train"]["root_dir"] = os.path.dirname(csv_annotations)
+        _set_training_data(self.model.config, csv_annotations, validation_path)
         self.model.config["train"]["fast_dev_run"] = False
         self.model.config["batch_size"] = trainingparameters["batch_size"]
         self.model.config["train"]['epochs'] = trainingparameters["epochs"]
@@ -296,42 +302,20 @@ class DeadModel:
         self.model.model.score_thresh = train_score_thresh
 
         if validation_path:
-            # validation, if given
-            self.model.config["validation"]["csv_file"] = validation_path
-            self.model.config["validation"]["root_dir"] = os.path.dirname(validation_path)
             self.model.config["validation"]["val_accuracy_interval"] = 1
 
         models_dir = os.path.join(output_dir, "models")
         logs_dir = os.path.join(output_dir, "logs")
         os.makedirs(models_dir, exist_ok=True)
 
-        # --- ADD THIS SECTION: Initialize Callbacks ---
         csv_logger = CSVLogger(save_dir=logs_dir, name=f"{run_name}_training_run")
+        checkpoint_callback, callbacks = _training_callbacks(models_dir, run_name, patience, bool(validation_path))
 
-        # Automatically save the best model based on map_50
-        checkpoint_callback = ModelCheckpoint(
-            monitor="map_50",
-            dirpath=models_dir,
-            filename=f"{run_name}-best",
-            save_top_k=1,
-            mode="max"
-        )
-
-        # Automatically stop training if map_50 doesn't improve for `patience` epochs
-        early_stopping_callback = EarlyStopping(
-            monitor="map_50",
-            patience=patience,
-            mode="max"
-        )
-
-        # --- UPDATE THIS SECTION: Create Trainer and Fit ---
         start_time = time.time()
-
-        # Pass the logger and callbacks to the trainer
-        # Set a high max_epochs and let EarlyStopping find the true optimal number
+        # a high max_epochs; with a validation CSV, EarlyStopping finds the stopping point
         self.model.create_trainer(
             logger=csv_logger,
-            callbacks=[checkpoint_callback, early_stopping_callback],
+            callbacks=callbacks,
             max_epochs=max_epochs
         )
 
@@ -341,15 +325,14 @@ class DeadModel:
 
         self.model.model.score_thresh = deployment_score_thresh
 
-        best_model_path = checkpoint_callback.best_model_path
+        best_model_path = checkpoint_callback.best_model_path if checkpoint_callback else ""
         print(f"The best model was automatically saved at: {best_model_path}")
 
         if best_model_path:
             best_model = main.deepforest.load_from_checkpoint(best_model_path)
             torch.save(best_model.model.state_dict(), os.path.join(models_dir, f"{run_name}-best.pth"))  # weights from the map_50-best epoch
         else:
-            print(f"No checkpoint was saved (map_50 never logged - did you pass a validation_path?); "
-                  f"{run_name}-best.pth will not be written.")
+            print(f"No best checkpoint (needs a validation_path, and map_50 > 0); only {run_name}-final.pth is written.")
 
         torch.save(self.model.model.state_dict(), os.path.join(models_dir, f"{run_name}-final.pth"))
 

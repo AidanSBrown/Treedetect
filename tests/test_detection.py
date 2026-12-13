@@ -191,3 +191,18 @@ def test_real_detection_matches_rerun_crop():
         return set(d[["xmin", "ymin", "xmax", "ymax", "label"]].round(3).astype(str).agg("|".join, axis=1))
 
     assert key(got) == key(want)
+
+
+def test_training_setup_with_and_without_validation():
+    """Training without a validation CSV must not crash: no validation paths, no map_50 callbacks."""
+    config = {"train": {}, "validation": {"csv_file": None, "root_dir": None}}
+    mort._set_training_data(config, "/data/train/live.csv")
+    assert config["train"] == {"csv_file": "/data/train/live.csv", "root_dir": "/data/train"}
+    assert config["validation"] == {"csv_file": None, "root_dir": None}
+    mort._set_training_data(config, "/data/train/live.csv", "/data/val/live_val.csv")
+    assert config["validation"] == {"csv_file": "/data/val/live_val.csv", "root_dir": "/data/val"}
+
+    assert mort._training_callbacks("/m", "run", 5, validate=False) == (None, [])
+    checkpoint, callbacks = mort._training_callbacks("/m", "run", 5, validate=True)
+    assert checkpoint is callbacks[0] and len(callbacks) == 2
+    assert all(cb.monitor == "map_50" for cb in callbacks)
