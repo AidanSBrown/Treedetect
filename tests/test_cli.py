@@ -165,3 +165,14 @@ def test_image_size_limit_is_restored(rgb_tile):
     before = Image.MAX_IMAGE_PIXELS
     assert get_size(rgb_tile) == (100, 80)
     assert before == Image.MAX_IMAGE_PIXELS
+
+
+def test_run_template_and_missing_config(monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["treedetect", "run", "--template"])
+    main()
+    out = capsys.readouterr().out
+    assert out.startswith("# Treedetect run configuration") and "[sites.pc]" in out
+    monkeypatch.setattr(sys, "argv", ["treedetect", "run"])
+    with pytest.raises(SystemExit) as e:
+        main()
+    assert "--template" in str(e.value)

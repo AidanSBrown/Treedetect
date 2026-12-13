@@ -110,8 +110,14 @@ def cmd_georef(args):
 
 def cmd_run(args):
     """predict -> georef -> track for every flight in a run config (see Treedetect.runconfig)."""
-    from .runconfig import load_run
+    from .runconfig import load_run, template_text
 
+    if args.template:
+        print(template_text(), end="")
+        return
+    if not args.config:
+        sys.exit("treedetect run: --config is required (write a starting point with: treedetect run --template > sites.toml)")
+    _check_inputs(config=args.config)
     run = load_run(args.config)
     steps = [s.strip() for s in args.steps.split(",")]
     only = set(args.only or [])
@@ -278,7 +284,8 @@ def build_parser():
 
     # run ---------------------------------------------------------------------
     rn = sub.add_parser("run", help="predict -> georef -> track for every flight in a TOML run config")
-    rn.add_argument("--config", required=True, help="run config (start from config/sites_template.toml)")
+    rn.add_argument("--config", help="run config TOML; start from the template: treedetect run --template > sites.toml")
+    rn.add_argument("--template", action="store_true", help="print the run-config template and exit")
     rn.add_argument("--steps", default="predict,georef,track", help="comma-separated subset of predict,georef,track")
     rn.add_argument("--only", nargs="*", help="restrict to these flights, e.g. pc_2025 mn_2026")
     rn.add_argument("--workers", type=int, default=0, help="dataloader workers for predict; processes for georef (default 4)")

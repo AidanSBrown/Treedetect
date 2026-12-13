@@ -72,7 +72,7 @@ trees = convert_wide_to_long(track_trees("mn", files))    # one row per tree per
 ```
 
 **Many sites and years** run from one TOML config (start from
-[`config/sites_template.toml`](config/sites_template.toml)):
+the template that `treedetect run --template` prints):
 
 ```bash
 treedetect run --config sites.toml --steps predict,georef,track
