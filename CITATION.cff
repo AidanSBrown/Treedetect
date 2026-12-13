@@ -19,3 +19,14 @@ authors:
     given-names: Aidan
     email: aidansbrown@gwu.edu
     affiliation: "Department of Biological Sciences, The George Washington University"
+references:
+  - type: data
+    title: "coastaltreemodels: trained live, dead and crop-classifier models for Treedetect"
+    doi: 10.57967/hf/12385
+    url: "https://huggingface.co/aidansbrown/coastaltreemodels"
+    version: f31ca7d
+    year: 2026
+    license: CC-BY-4.0
+    authors:
+      - family-names: Brown
+        given-names: Aidan

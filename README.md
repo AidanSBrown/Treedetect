@@ -83,8 +83,10 @@ treedetect run --config sites.toml --steps predict,georef,track
 ## Model weights
 
 The weights live on Hugging Face at
-[`aidansbrown/coastaltreemodels`](https://huggingface.co/aidansbrown/coastaltreemodels): the 2026 live and dead
+[`aidansbrown/coastaltreemodels`](https://huggingface.co/aidansbrown/coastaltreemodels)
+(DOI [10.57967/hf/12385](https://doi.org/10.57967/hf/12385), CC BY 4.0): the 2026 live and dead
 detectors (`currentmodels/`), an earlier generation (`oldmodels/`), and the alive/dead crop classifier (`crop/`).
+Please cite the weights alongside the package when you publish results made with them.
 The Segment Anything checkpoint for crown outlines comes from the
 [SAM repository](https://github.com/facebookresearch/segment-anything).
 
