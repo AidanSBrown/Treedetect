@@ -17,6 +17,7 @@ from rasterstats import zonal_stats
 from shapely.geometry import box
 
 # from Treedetect.classes import InputTraining
+from Treedetect.coordref import unlimited_image_size
 from Treedetect.fcc import add_fcc_to_csv
 
 
@@ -122,18 +123,13 @@ def alphabandconvert(image_path,
     Returns:
         numpy.ndarray in RGB channel order (the order the crop classifier expects).
     """
-    image = Image.open(image_path)
-
-    if len(image.getbands()) > 3:
-        image = image.convert('RGB')
-
-    if save_path:
-        image.save(save_path)
-
-    numpy_array = np.array(image)
-    # numpy_array = cv2.cvtColor(numpy_array, cv2.COLOR_RGB2BGR)
-
-    return numpy_array
+    with unlimited_image_size():
+        image = Image.open(image_path)
+        if len(image.getbands()) > 3:
+            image = image.convert('RGB')
+        if save_path:
+            image.save(save_path)
+        return np.array(image)
 
 
 def ls_json_to_deepforest(json_path: str, output_csv_path: str) -> pd.DataFrame:

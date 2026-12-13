@@ -170,9 +170,11 @@ def _real_predictor():
 @pytest.mark.slow
 @needs_weights
 @needs_test_data
-def test_real_detection_smoke():
+def test_real_detection_smoke(tmp_path, monkeypatch):
     tile = Path(test_data_dir()) / "tiles" / "mn_2025.tif"
+    monkeypatch.chdir(tmp_path)
     out = _real_predictor().predict(tile_path=str(tile))
+    assert list(tmp_path.iterdir()) == []                # predicting writes nothing (no lightning_logs/) into the cwd
     assert set(out.label.unique()) <= {"Alive", "Dead"} and len(out) > 50
     assert out[["xmin", "ymin", "xmax", "ymax"]].notna().all().all()
     assert (out.score >= 0.3).all()

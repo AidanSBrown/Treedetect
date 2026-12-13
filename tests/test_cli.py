@@ -139,3 +139,29 @@ def test_predict_checks_inputs_before_loading_models(monkeypatch, tmp_path):
         with pytest.raises(SystemExit) as e:
             main()
         assert expected in str(e.value)
+
+
+def test_importing_the_package_changes_no_global_state():
+    """Importing every module must not lift PIL's image-size limit or replace DeepForest's transforms."""
+    code = (
+        "import importlib, PIL.Image as I, deepforest.dataset as d\n"
+        "limit, transform = I.MAX_IMAGE_PIXELS, d.get_transform\n"
+        "for m in ['coordref','utils','pipeline','filters','marsh','treetrack','liveanddeadmodels','fcc','SAM',"
+        "'cropmodel','runconfig','sites','weights','main','geometry']:\n"
+        "    importlib.import_module('Treedetect.' + m)\n"
+        "assert I.MAX_IMAGE_PIXELS == limit, I.MAX_IMAGE_PIXELS\n"
+        "assert d.get_transform is transform\n"
+        "print('clean')\n")
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=False,
+                       env={"PYTHONPATH": str(REPO / "src"), "PYTHONDONTWRITEBYTECODE": "1", "PATH": "/usr/bin:/bin",
+                            "MPLBACKEND": "Agg"})
+    assert r.returncode == 0 and "clean" in r.stdout, r.stderr[-1500:]
+
+
+def test_image_size_limit_is_restored(rgb_tile):
+    from PIL import Image
+
+    from Treedetect.coordref import get_size
+    before = Image.MAX_IMAGE_PIXELS
+    assert get_size(rgb_tile) == (100, 80)
+    assert before == Image.MAX_IMAGE_PIXELS

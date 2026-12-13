@@ -11,7 +11,7 @@ import pandas as pd
 import pandas.api.types as ptypes
 import torch
 from albumentations.pytorch import ToTensorV2
-from deepforest import dataset, main
+from deepforest import main
 from deepforest.evaluate import evaluate_boxes
 from deepforest.model import CropModel
 from PIL import Image
@@ -39,7 +39,17 @@ def get_transform(augment):
         ], bbox_params=_bp())
     return A.Compose([ToTensorV2()], bbox_params=_bp())
 
-dataset.get_transform = get_transform
+
+def _deepforest(**kwargs):
+    """A DeepForest model with Treedetect's training augmentation and no default logger.
+
+    The augmentation is passed through DeepForest's ``transforms`` argument rather than by replacing
+    ``deepforest.dataset.get_transform``, which would change every DeepForest model in the process. The trainer
+    DeepForest builds for prediction gets ``logger=False``, so predicting writes no lightning_logs/ into the
+    working directory; ``train`` replaces it with a trainer that logs to <output_dir>/logs."""
+    m = main.deepforest(transforms=get_transform, **kwargs)
+    m.create_trainer(logger=False)
+    return m
 
 
 
@@ -86,7 +96,7 @@ class LiveModel:
         label_dict = {"Alive": 0}
 
         if model:
-            m = main.deepforest(config_file=_cfg('livemodelconfig.yml'))
+            m = _deepforest(config_file=_cfg('livemodelconfig.yml'))
             m.model.load_state_dict(torch.load(model, map_location=torch.device("cpu")))
             m.label_dict = label_dict
             m.numeric_to_label_dict = {v: k for k, v in label_dict.items()}
@@ -94,7 +104,7 @@ class LiveModel:
             print(f"using model provided:{model}")
 
         else:
-            m = main.deepforest(config_file=_cfg('livemodelconfig.yml'))
+            m = _deepforest(config_file=_cfg('livemodelconfig.yml'))
             m.use_release()
             m.label_dict = label_dict
             m.numeric_to_label_dict = {v: k for k, v in label_dict.items()}
@@ -222,16 +232,16 @@ class DeadModel:
         label_dict = {"Dead": 0}
 
         if model:
-            self.model = main.deepforest(label_dict={"Dead": 0}, config_file=_cfg('deadmodelconfig.yml'))
+            self.model = _deepforest(label_dict={"Dead": 0}, config_file=_cfg('deadmodelconfig.yml'))
             self.model.model.load_state_dict(torch.load(model, map_location=torch.device("cpu")))
             print(f"using model provided:{model}")
 
         else:
             # Inatialize Deepforest model ( the model that you will modify its regression head )
-            deepforest_release_model = main.deepforest()
+            deepforest_release_model = _deepforest()
             deepforest_release_model.use_release()
 
-            deadmodel = main.deepforest(config_file=_cfg('deadmodelconfig.yml'))
+            deadmodel = _deepforest(config_file=_cfg('deadmodelconfig.yml'))
             deadmodel.label_dict = label_dict
             deadmodel.numeric_to_label_dict = {v: k for k, v in label_dict.items()}
             self.model = deadmodel
@@ -529,9 +539,6 @@ class MortalityPrediction:
             DataFrame with one row per crown: xmin, ymin, xmax, ymax (pixels), label (Alive/Dead), score;
             or the annotated image when return_imageplot is True.
         """
-        # Return Numpy array, remove alpha channel if there is one so it works with deepforest
-        Image.MAX_IMAGE_PIXELS = None  # Prevent decompression bomb error when working with large tifs
-
         live_model = self.livemodel.init()
         dead_model = self.deadmodel.init()
 
