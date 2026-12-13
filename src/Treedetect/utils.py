@@ -113,13 +113,14 @@ def split_raster_into_patches(input_raster_path, output_dir, real_world_patch_si
 def alphabandconvert(image_path,
                      save_path=False):
     """
-    Remove alpha channel from tile/image, return numpy array without extra band (just BGR)
-    
+    Read an image as an RGB numpy array (H x W x 3), dropping an alpha or extra band.
 
-    Args:      
-        image_path (str): Path to the image file.  
-        savepath (str): Optional path to save the converted image. If not provided, the image is not saved.
+    Args:
+        image_path (str): path to the image or orthomosaic.
+        save_path (str): optional path to also save the 3-band image.
 
+    Returns:
+        numpy.ndarray in RGB channel order (the order the crop classifier expects).
     """
     image = Image.open(image_path)
 
@@ -394,7 +395,7 @@ def getelevation(dem_path, df=None, csv_path=None, predictionscrs="EPSG:32618"):
     with rasterio.open(dem_path) as dem:
         def get_single_elevation(xmin, ymin, xmax, ymax):
             try:
-                # Rigorous check: Use bounding box average if possible, fallback to center
+                # elevation at the crown's centre pixel
                 center_x = (xmin + xmax) / 2
                 center_y = (ymin + ymax) / 2
                 
@@ -435,14 +436,16 @@ def _outside(points, bounds):
 
 def height_from_chm(chm_path, csv_path = None, df = None, save = False):
     """
-    Extract canopy height from CHM raster for each tree in csv file
+    Canopy height (m) at each crown's centre, from a canopy-height raster (a CHM, or a DSM whose floor is set to 0).
 
     Args:
-        csv_path (str): Path to CSV with tree bounding boxes
-        chm_path (str): Path to Canopy Height Model (CHM) raster
+        chm_path (str): canopy-height raster.
+        csv_path (str): CSV of crown boxes (or pass df).
+        df (pd.DataFrame): crown boxes (xmin, ymin, xmax, ymax).
+        save (bool): also overwrite csv_path with the result.
 
     Returns:
-        pd.DataFrame: Modified dataframe with canopy heights (also saves to csv_path)
+        The DataFrame with a ``canopy_height`` column; NaN off the raster, on nodata and on the float32 nodata sentinel.
     """
     try:
         df = pd.read_csv(csv_path) if csv_path else df
@@ -488,14 +491,16 @@ def height_from_chm(chm_path, csv_path = None, df = None, save = False):
 def marsh_distance(marshdistpath, csv_path = None, df = None, save = False):
     
     """
-    Extract marsh distance from marsh distance raster for each tree in csv file
+    Distance to marsh (m) at each crown's centre, from a distance-to-marsh raster.
 
     Args:
-        csv_path (str): Path to CSV with tree bounding boxes
-        chm_path (str): Path to marsh distance raster (generated in QGIS)
+        marshdistpath (str): distance-to-marsh raster (m), e.g. a Euclidean distance from mapped marsh.
+        csv_path (str): CSV of crown boxes (or pass df).
+        df (pd.DataFrame): crown boxes (xmin, ymin, xmax, ymax).
+        save (bool): also overwrite csv_path with the result.
 
     Returns:
-        pd.DataFrame: Modified dataframe with canopy heights (also saves to csv_path)
+        The DataFrame with a ``marsh_dist`` column; NaN for crowns off the raster or on nodata.
     """
     try:
         df = pd.read_csv(csv_path) if csv_path else df
@@ -585,13 +590,19 @@ def z_elevation(site, csv_path=None, df=None, datums=None):
 
 def preprocess(csv, chm_path = None, dtm_path = None, img_path = None, dem = None, site = None, outpath = None, shrub_height_threshold = 10, datums=None):
     """
-    Preprocess the dataframe by adding all suplementary data as specified.
-    
+    Add per-crown attributes to a CSV of georeferenced crown boxes and write the result.
+
+    Prefer ``Treedetect.pipeline.georeference_site_year``, which also georeferences and filters.
+
     Args:
-        csv (str): Path to the CSV file.
-        chm (bool): Add canopy height and veg class from canopy height tif. (generate canopy heights)
-        dtm (bool): add dtm from distance from marsh tif. (generate distance to marsh)
-        img_path (bool): add fcc from image tif. (generate fcc) (requires rgb image)
+        csv (str): CSV of georeferenced crown boxes.
+        chm_path (str): canopy-height raster -> canopy_height (and veg_class).
+        dtm_path (str): distance-to-marsh raster (not a terrain model) -> marsh_dist.
+        img_path (str): RGB orthomosaic -> fcc_score (canopy greenness).
+        dem (str): bare-earth DEM -> elevation.
+        site (str): site id for Z*.
+        outpath (str): where to write; default overwrites csv.
+        shrub_height_threshold (float): height (m) below which a crown is a shrub.
         datums (dict): ``{site: (MSL, MHW)}`` for Z*; default: the built-in table (see z_elevation).
     """
 

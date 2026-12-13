@@ -64,7 +64,7 @@ def add_fcc_to_csv(rgb_path, csv = None, df = None, box_scale=0.6, percentile=70
         print(f"Calibrating spectral baseline for {rgb_path.split('/')[-1]}...")
         healthy_ceiling = tile_spec_calibration(df, src, box_scale, percentile)
         adaptive_threshold = healthy_ceiling * thresh_factor
-        print(f"Baseline (90th percentile): {healthy_ceiling:.3f}")
+        print(f"Baseline ({percentile}th percentile): {healthy_ceiling:.3f}")
         print(f"Adaptive Threshold set to: {adaptive_threshold:.3f}")
 
         fcc_scores = []

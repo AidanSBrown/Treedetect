@@ -246,7 +246,6 @@ def discover_site_files(base_dir, pattern=DEFAULT_FILE_PATTERN):
 def process_site(site_id, yearly_files, output_dir):
     """
     Track + reshape a single site and write {site_id}_tracked_trees.csv.
-    Runs inside a worker process (see the ProcessPoolExecutor in __main__).
     """
     tracked_df = track_trees(site_id, yearly_files)
     tracked_df = convert_wide_to_long(tracked_df)
@@ -458,28 +457,6 @@ def diagnose_tracking(df_long):
     plt.show()
     
     return matrix
-
-# --- USAGE EXAMPLE ---
-# Load your wide CSV
-
-# # # # 1. Convert
-# df_long = convert_wide_to_long(df_wide)
-
-# # # # 2. Diagnose
-# matrix = diagnose_tracking(df_long)
-
-# # # 3. Save for the Transition Script
-
-# # combine long files for all sites into one master file for transition analysis
-# files = [
-# ]
-
-# df = pd.concat([pd.read_csv(f) for f in files], ignore_index=True)
-
-# NOTE: Main execution (loading, recruitment detection, event ratcheting, and
-# exports) lives at the bottom of this file, after all helper functions
-# (apply_strict_recruitment_filter, calculate_gap_dynamics, export_analysis_files)
-# are defined -- see "MAIN EXECUTION" below.
 
 def export_analysis_files(df_obs, df_events, output_dir):
     print("\n--- GENERATING ANALYSIS FILES ---")

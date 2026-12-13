@@ -127,8 +127,10 @@ class LiveModel:
                 (e.g. scratch space instead of a quota-limited home directory)
             patience: epochs to wait for map_50 improvement before early stopping
 
+        Writes <output_dir>/models/<run_name>-final.pth and, with a validation CSV, <run_name>-best.pth.
+
         Returns:
-            A .ckpt model
+            Path of the best checkpoint (.ckpt) by validation map_50, or "" without validation.
         """
 
         _set_training_data(self.model.config, csv_annotations, validation_path)
@@ -251,7 +253,7 @@ class DeadModel:
 
     def init(self):
         """
-        Returns a deepforest model for use (recognize that naming this init is henious)
+        The underlying DeepForest model (also available as ``.model``).
         """
         return self.model
 
@@ -277,9 +279,9 @@ class DeadModel:
             output_dir: root directory for the "models/" and "logs/" subfolders this run writes to
                 (e.g. scratch space instead of a quota-limited home directory)
             train_score_thresh: score_thresh to use while training, overriding the config's
-                deployment threshold (deadmodelconfig.yml ships 0.35, tuned for a converged model).
+                deployment threshold (deadmodelconfig.yml ships 0.3, tuned for a converged model).
                 The classification head is warm-started from the release model, but still needs
-                fine-tuning to separate "dead" from "alive" - confidence can sit below 0.35 early
+                fine-tuning to separate "dead" from "alive" - confidence can sit below 0.3 early
                 on, and map_50 (what EarlyStopping/ModelCheckpoint watch) would read 0 the whole
                 time. The config's threshold is restored after training for deployment use.
             patience: epochs to wait for map_50 improvement before stopping. map_50 is all-or-
@@ -288,7 +290,8 @@ class DeadModel:
                 underlying classification loss is dropping normally - too-low patience stops
                 training before it ever gets a chance to cross that line.
 
-            Returns: a .pth model
+            Writes <output_dir>/models/<run_name>-final.pth and, with a validation CSV, <run_name>-best.pth.
+            Returns: path of the best checkpoint (.ckpt) by validation map_50, or "" without validation.
         """
 
         # train model on csv
@@ -509,18 +512,22 @@ class MortalityPrediction:
                 thickness=3,
                 andsave=None):
         """
-        Predict a tile combining the use of a live and dead prediction models, overlaying results
+        Detect live and standing-dead crowns on an orthomosaic tile.
+
+        Both detectors run over 50 m patches (the patch size in pixels comes from the raster's ground sampling
+        distance). Where a live and a dead box overlap with IoU > 0.5, the crop classifier decides which one stays
+        (see ``resolve_overlaps``).
 
         args:
-            tile_path: path to tile
-            return_imageplot: Returns NDarray that can be shown with plt.show with predictions, else returns dataframe of predictions
-            live_patch_size:  Size of patches for livemodel prediction, see use in workflow for recommended size
-            dead_patch_size: Size of patches for deadmodel prediction, recomended to be smaller than livemodel patch size
-            supress: Supress predictions that overlap between the live and dead models, uses color ranges to classify overlapped predictions as live or dead
-            andsave: Save also while plotting, give it path to save file to
+            tile_path: path to the orthomosaic (GeoTIFF or image; an alpha band is dropped)
+            return_imageplot: return an RGB array with the boxes drawn instead of the DataFrame
+            supress: resolve live/dead overlaps with the crop classifier (default True); False keeps both boxes
+            thickness: box line width, in pixels, for the drawn image
+            andsave: optional CSV path to also write the predictions to
 
         returns:
-            Tile with bounding boxes of model predictions OR a dataframe of predictions
+            DataFrame with one row per crown: xmin, ymin, xmax, ymax (pixels), label (Alive/Dead), score;
+            or the annotated image when return_imageplot is True.
         """
         # Return Numpy array, remove alpha channel if there is one so it works with deepforest
         Image.MAX_IMAGE_PIXELS = None  # Prevent decompression bomb error when working with large tifs
@@ -686,7 +693,7 @@ def checkifout(image, box):
 
 def checksize(image, box):
     """
-    Check if a model prediction is false (if too big)    ADD A METRIC THAT TAKES OUT NON UNIFORM BOXES (NOT GOOD SQUARES)
+    Check if a model prediction is false (if too big).
 
     """
 
