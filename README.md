@@ -22,13 +22,32 @@ removes detections in mapped marsh, and links crowns across years into per-tree 
 
 *Crown outlines from [Segment Anything](https://github.com/facebookresearch/segment-anything), Phillips Creek, Virginia (2019).*
 
+## How it works
+
+1. **Preprocessing.** [`utils.py`](https://github.com/aidansbrown/Treedetect/blob/v1.0.0/src/Treedetect/utils.py)'s `patch_size_from_raster` / `split_raster_into_patches` read
+   each raster's ground sampling distance (GSD) and cut patches at a fixed **50 m real-world extent**
+   (`ceil(50 / gsd)` px), so patches have the same real-world size in training, testing and detection.
+2. **Two models.** [`liveanddeadmodels.py`](https://github.com/aidansbrown/Treedetect/blob/v1.0.0/src/Treedetect/liveanddeadmodels.py) runs a **LiveModel** and a **DeadModel** (two
+   single-class DeepForest detectors) over the tile and merges their predictions. The live/dead split was needed
+   because class imbalance limited recall on dead trees in a combined model.
+3. **Confirm live/dead.** Where a live and a dead prediction overlap, a **CropModel** classifier looks at the
+   area covering both boxes and keeps the box of the class it chooses. This resolves much of the disagreement
+   between the two detectors.
+4. **Georeference and measure.** [`coordref.py`](https://github.com/aidansbrown/Treedetect/blob/v1.0.0/src/Treedetect/coordref.py) maps pixel boxes to real-world coordinates;
+   [`utils.py`](https://github.com/aidansbrown/Treedetect/blob/v1.0.0/src/Treedetect/utils.py) attaches canopy height, elevation, distance to marsh, the tidal index Z\*,
+   salinity and crown greenness to each tree. [`pipeline.py`](https://github.com/aidansbrown/Treedetect/blob/v1.0.0/src/Treedetect/pipeline.py) runs these steps for a whole flight
+   and removes detections in mapped marsh ([`filters.py`](https://github.com/aidansbrown/Treedetect/blob/v1.0.0/src/Treedetect/filters.py)).
+5. **Track through time.** [`treetrack.py`](https://github.com/aidansbrown/Treedetect/blob/v1.0.0/src/Treedetect/treetrack.py) matches the same individual across yearly surveys,
+   giving per-tree life histories and the transition tables (`build_combined_transitions`,
+   `build_survival_panel`) that inform ecological modelling.
+
 ## Install
 
 ```bash
 pip install treedetect
 ```
 
-Python 3.12. The distribution is `treedetect`; the import name is `Treedetect`.
+Python 3.12 or 3.13. The distribution is `treedetect`; the import name is `Treedetect`.
 
 **Inputs.** An RGB(A) GeoTIFF orthomosaic in a projected CRS in metres (for example the local UTM zone); crown
 boxes take that CRS. Elevation, canopy-height and marsh layers can be in any CRS and are reprojected. Z\* needs the
