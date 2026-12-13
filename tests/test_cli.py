@@ -106,3 +106,36 @@ def test_version_matches_pyproject():
     import Treedetect
     with open(REPO / "pyproject.toml", "rb") as f:
         assert Treedetect.__version__ == tomllib.load(f)["project"]["version"]
+
+
+def test_weight_download_failure_is_one_clear_line(monkeypatch):
+    """A refused or offline download ends in a one-line message naming the flag, not a traceback."""
+    import huggingface_hub
+    from huggingface_hub.errors import LocalEntryNotFoundError
+
+    from Treedetect.main import _resolve_weight
+
+    def offline(*a, **k):
+        raise LocalEntryNotFoundError("offline")
+    monkeypatch.setattr(huggingface_hub, "hf_hub_download", offline)
+    with pytest.raises(SystemExit) as e:
+        _resolve_weight("crop", None)
+    assert "could not download the crop weights" in str(e.value) and "--cropmodel" in str(e.value)
+    with pytest.raises(SystemExit) as e:
+        _resolve_weight("live", "/no/such/live.pth")
+    assert "live weights not found" in str(e.value)
+
+
+def test_predict_checks_inputs_before_loading_models(monkeypatch, tmp_path):
+    """A wrong path stops predict at once: no model is built and nothing is downloaded."""
+    import huggingface_hub
+
+    def must_not_download(*a, **k):
+        raise AssertionError("predict downloaded weights before checking its inputs")
+    monkeypatch.setattr(huggingface_hub, "hf_hub_download", must_not_download)
+    for argv, expected in ((["--image_path", str(tmp_path / "missing.tif")], "image not found"),
+                           (["--image_path", __file__, "--cropmodel", str(tmp_path / "x.ckpt")], "crop_weights not found")):
+        monkeypatch.setattr(sys, "argv", ["treedetect", "predict", *argv])
+        with pytest.raises(SystemExit) as e:
+            main()
+        assert expected in str(e.value)

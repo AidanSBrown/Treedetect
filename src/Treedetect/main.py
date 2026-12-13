@@ -16,6 +16,7 @@ Run `treedetect <command> -h` for the arguments of each.
 """
 import argparse
 import os
+import sys
 
 DEFAULT_SAM = "models/sam_vit_h.pth"                      # relative to the working directory
 
@@ -26,13 +27,38 @@ HF_FILES = {"live": "currentmodels/2026_livemodel.pth",
             "crop": "crop/cropmodel.ckpt"}
 
 
+def _check_inputs(**paths):
+    """Stop with one line if a given input path is missing, before any model is loaded or downloaded."""
+    for name, path in paths.items():
+        if path and not os.path.exists(path):
+            sys.exit(f"treedetect: {name} not found: {path}")
+
+
 def _resolve_weight(kind, path):
-    """Return an explicit weight path, or download that generation from Hugging Face."""
+    """Return an explicit weight path, or download that generation from Hugging Face.
+
+    A failed download (offline, a network error, access refused) stops with one line that names the file and the
+    flag to pass instead, rather than a traceback from huggingface_hub."""
     if path:
+        if not os.path.exists(path):
+            sys.exit(f"treedetect: {kind} weights not found: {path}")
         return path
     from huggingface_hub import hf_hub_download
+    from huggingface_hub.errors import GatedRepoError, HfHubHTTPError, LocalEntryNotFoundError
+
     print(f"[weights] {kind}: none given -> downloading {HF_REPO}/{HF_FILES[kind]}")
-    return hf_hub_download(HF_REPO, HF_FILES[kind])
+    flag = {"live": "--livemodel", "dead": "--deadmodel", "crop": "--cropmodel"}[kind]
+    try:
+        return hf_hub_download(HF_REPO, HF_FILES[kind])
+    except GatedRepoError:
+        reason = (f"https://huggingface.co/{HF_REPO} requires access approval; open it, accept the terms, "
+                  f"then run `hf auth login`")
+    except LocalEntryNotFoundError:
+        reason = "no network connection and no cached copy"
+    except HfHubHTTPError as e:
+        reason = f"download refused ({e.response.status_code if e.response is not None else 'HTTP error'})"
+    sys.exit(f"treedetect: could not download the {kind} weights ({HF_REPO}/{HF_FILES[kind]}): {reason}. "
+             f"Or pass a local file with {flag}.")
 
 
 # --------------------------------------------------------------------------- #
@@ -44,6 +70,8 @@ def cmd_predict(args):
 
     from . import liveanddeadmodels as mort
 
+    _check_inputs(image=args.image_path, live_weights=args.livemodel, dead_weights=args.deadmodel,
+                  crop_weights=args.cropmodel)
     predictor = mort.MortalityPrediction(
         livemodel=_resolve_weight("live", args.livemodel),
         deadmodel=_resolve_weight("dead", args.deadmodel),
@@ -93,6 +121,9 @@ def cmd_run(args):
 
     if "predict" in steps:
         from . import liveanddeadmodels as mort
+
+        _check_inputs(**{f"{k}_weights": v for k, v in run.models.items()},
+                      **{f"ortho {f['site']} {f['year']}": f["ortho"] for f in flights})
 
         predictor = mort.MortalityPrediction(
             livemodel=_resolve_weight("live", run.models.get("live")),
