@@ -21,10 +21,8 @@ import sys
 DEFAULT_SAM = "models/sam_vit_h.pth"                      # relative to the working directory
 
 # Detector + crop-classifier weights on Hugging Face (used when paths aren't given to `predict`)
-HF_REPO = "aidansbrown/coastaltreemodels"
-HF_FILES = {"live": "currentmodels/2026_livemodel.pth",
-            "dead": "currentmodels/2026_deadmodel.pth",
-            "crop": "crop/cropmodel.ckpt"}
+from .weights import FILES as HF_FILES  # noqa: E402
+from .weights import REPO as HF_REPO  # noqa: E402
 
 
 def _check_inputs(**paths):
@@ -43,13 +41,14 @@ def _resolve_weight(kind, path):
         if not os.path.exists(path):
             sys.exit(f"treedetect: {kind} weights not found: {path}")
         return path
-    from huggingface_hub import hf_hub_download
     from huggingface_hub.errors import GatedRepoError, HfHubHTTPError, LocalEntryNotFoundError
+
+    from .weights import download
 
     print(f"[weights] {kind}: none given -> downloading {HF_REPO}/{HF_FILES[kind]}")
     flag = {"live": "--livemodel", "dead": "--deadmodel", "crop": "--cropmodel"}[kind]
     try:
-        return hf_hub_download(HF_REPO, HF_FILES[kind])
+        return download(kind)
     except GatedRepoError:
         reason = (f"https://huggingface.co/{HF_REPO} requires access approval; open it, accept the terms, "
                   f"then run `hf auth login`")

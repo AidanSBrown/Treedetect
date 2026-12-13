@@ -537,7 +537,7 @@ def marsh_distance(marshdistpath, csv_path = None, df = None, save = False):
         return None
 
 
-def z_elevation(site=str, csv_path=None, df=None, datums=None):
+def z_elevation(site, csv_path=None, df=None, datums=None):
     """
     Add the tidal elevation index Z* = (elevation - MSL) / (MHW - MSL) and a ``site_id`` column.
 

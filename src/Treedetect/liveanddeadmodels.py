@@ -107,7 +107,7 @@ class LiveModel:
         return self.model
 
     def train(self,
-              csv_annotations=str,
+              csv_annotations,
               validation_path=None,
               max_epochs=20,
               run_name="livemodel",
@@ -259,7 +259,7 @@ class DeadModel:
         print(self.model)
 
     def train(self,
-              csv_annotations=str,
+              csv_annotations,
               validation_path=None,
               max_epochs=50,
               run_name="deadmodel",
@@ -434,18 +434,25 @@ def resolve_overlaps(live, dead, image, classify, iou_threshold=0.5):
 class MortalityPrediction:
 
     def __init__(self,
-                 livemodel=str,
-                 deadmodel=str,
-                 cropmodel=str,
+                 livemodel=None,
+                 deadmodel=None,
+                 cropmodel=None,
                  workers=0):
         """
-        Combine live and dead tree predictions into one file/image
+        Live and dead detectors plus the crop classifier that settles their overlaps.
 
         args:
-            livemodel: path to .pth live tree prediction model
-            deadmodel: path to .pth standing dead tree prediction model
+            livemodel: path to the live-crown detector (.pth); None downloads the published 2026 model
+            deadmodel: path to the standing-dead detector (.pth); None downloads the published 2026 model
+            cropmodel: path to the alive/dead crop classifier (.ckpt); None downloads the published one
+            workers: dataloader workers for prediction (0 = main process)
 
+        The published weights are on Hugging Face (``Treedetect.weights``; DOI 10.57967/hf/12385).
         """
+        from .weights import download
+        livemodel = livemodel or download("live")
+        deadmodel = deadmodel or download("dead")
+        cropmodel = cropmodel or download("crop")
         self.livemodel = LiveModel(model=livemodel, workers=workers)
         self.deadmodel = DeadModel(model=deadmodel, workers=workers)
 
@@ -496,7 +503,7 @@ class MortalityPrediction:
         return self.numeric_to_label_dict[prediction_index]
     
     def predict(self,
-                tile_path=str,
+                tile_path,
                 return_imageplot=False,
                 supress=True,
                 thickness=3,

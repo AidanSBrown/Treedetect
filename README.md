@@ -40,15 +40,9 @@ treedetect predict --image_path tile.tif --plot     # also an annotated image
 ```
 
 ```python
-from huggingface_hub import hf_hub_download
 from Treedetect.liveanddeadmodels import MortalityPrediction
 
-repo = "aidansbrown/coastaltreemodels"
-predictor = MortalityPrediction(
-    livemodel=hf_hub_download(repo, "currentmodels/2026_livemodel.pth"),
-    deadmodel=hf_hub_download(repo, "currentmodels/2026_deadmodel.pth"),
-    cropmodel=hf_hub_download(repo, "crop/cropmodel.ckpt"),
-)
+predictor = MortalityPrediction()                   # the published 2026 weights; or pass livemodel=, deadmodel=, cropmodel=
 crowns = predictor.predict(tile_path="tile.tif")    # one row per crown: pixel box, Alive/Dead, score
 ```
 

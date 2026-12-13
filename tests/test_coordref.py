@@ -43,3 +43,8 @@ def test_csv_to_shapefile_roundtrip(tmp_path):
     g = gpd.read_file(out)
     assert len(g) == 1 and g.crs.to_epsg() == 32618
     assert g.geometry.iloc[0].bounds == pytest.approx((WEST + 1, NORTH - 3, WEST + 3, NORTH - 1))
+
+
+def test_geo_convert_requires_the_image():
+    with pytest.raises(ValueError, match="image_path"):
+        geo_convert(dataframe=box_df([(0, 0, 1, 1)]))

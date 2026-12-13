@@ -8,6 +8,7 @@ The overlap rule (liveanddeadmodels.resolve_overlaps, used by predict and predic
 """
 
 import os
+import types
 from pathlib import Path
 
 import numpy as np
@@ -206,3 +207,37 @@ def test_training_setup_with_and_without_validation():
     checkpoint, callbacks = mort._training_callbacks("/m", "run", 5, validate=True)
     assert checkpoint is callbacks[0] and len(callbacks) == 2
     assert all(cb.monitor == "map_50" for cb in callbacks)
+
+
+def test_default_weights_come_from_the_published_repo(monkeypatch):
+    """MortalityPrediction() with no paths loads the published 2026 weights via Treedetect.weights."""
+    import Treedetect.weights as weights
+    fetched = []
+    monkeypatch.setattr(weights, "download", lambda kind: fetched.append(kind) or f"/cache/{kind}")
+    built = {}
+
+    class _Model:
+        def __init__(self, model=None, workers=0):
+            built.setdefault("models", []).append(model)
+
+    class _Crop:
+        @staticmethod
+        def load_from_checkpoint(checkpoint_path, **kw):
+            built["crop"] = checkpoint_path
+            return types.SimpleNamespace(to=lambda device: types.SimpleNamespace(eval=lambda: None))
+    monkeypatch.setattr(mort, "LiveModel", _Model)
+    monkeypatch.setattr(mort, "DeadModel", _Model)
+    monkeypatch.setattr(mort, "CropModel", _Crop)
+    mort.MortalityPrediction()
+    assert fetched == ["live", "dead", "crop"]
+    assert built == {"models": ["/cache/live", "/cache/dead"], "crop": "/cache/crop"}
+    fetched.clear()
+    mort.MortalityPrediction(livemodel="l.pth", deadmodel="d.pth", cropmodel="c.ckpt")
+    assert fetched == []                                   # explicit paths never trigger a download
+
+
+def test_weights_module():
+    import Treedetect.weights as weights
+    assert weights.DOI == "10.57967/hf/12385" and set(weights.FILES) == {"live", "dead", "crop"}
+    with pytest.raises(ValueError):
+        weights.download("sam")
