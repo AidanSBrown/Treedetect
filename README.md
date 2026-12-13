@@ -57,7 +57,40 @@ elsewhere.
 
 ## Examples
 
-**Detect trees on an orthomosaic.** The trained weights download from Hugging Face on first use.
+### Model weights
+
+The trained models live on Hugging Face at
+[`aidansbrown/coastaltreemodels`](https://huggingface.co/aidansbrown/coastaltreemodels)
+(DOI [10.57967/hf/12385](https://doi.org/10.57967/hf/12385), CC BY 4.0):
+
+| file | model |
+|---|---|
+| `currentmodels/2026_livemodel.pth` | live-crown detector (2026), the default |
+| `currentmodels/2026_deadmodel.pth` | standing-dead (snag) detector (2026), the default |
+| `crop/cropmodel.ckpt` | alive/dead crop classifier that settles overlapping detections |
+| `oldmodels/` | an earlier detector generation |
+
+**Automatic.** `treedetect predict` and `MortalityPrediction()` download the three default files (~540 MB) the
+first time they run and reuse them from the Hugging Face cache (`~/.cache/huggingface/hub`) afterwards. No account
+or login is needed.
+
+**Download once, use anywhere.** For a cluster or a machine without internet, fetch the files into a folder and
+pass their paths:
+
+```bash
+hf download aidansbrown/coastaltreemodels currentmodels/2026_livemodel.pth currentmodels/2026_deadmodel.pth \
+    crop/cropmodel.ckpt --local-dir models
+treedetect predict --image_path tile.tif --livemodel models/currentmodels/2026_livemodel.pth \
+    --deadmodel models/currentmodels/2026_deadmodel.pth --cropmodel models/crop/cropmodel.ckpt
+```
+
+The same paths go to `MortalityPrediction(livemodel=..., deadmodel=..., cropmodel=...)`. Please cite the weights
+alongside the package when you publish results made with them. The optional Segment Anything checkpoint for
+crown outlines (`treedetect sam`) comes from the [SAM repository](https://github.com/facebookresearch/segment-anything).
+
+### Running the pipeline
+
+**Detect trees on an orthomosaic.**
 
 ```bash
 treedetect predict --image_path tile.tif            # -> tile_predictions.csv
@@ -98,16 +131,6 @@ treedetect run --config sites.toml --steps predict,georef,track
 ```
 
 `treedetect -h` lists every command, including `train`, `evaluate` and `sam`.
-
-## Model weights
-
-The weights live on Hugging Face at
-[`aidansbrown/coastaltreemodels`](https://huggingface.co/aidansbrown/coastaltreemodels)
-(DOI [10.57967/hf/12385](https://doi.org/10.57967/hf/12385), CC BY 4.0): the 2026 live and dead
-detectors (`currentmodels/`), an earlier generation (`oldmodels/`), and the alive/dead crop classifier (`crop/`).
-Please cite the weights alongside the package when you publish results made with them.
-The Segment Anything checkpoint for crown outlines comes from the
-[SAM repository](https://github.com/facebookresearch/segment-anything).
 
 ## Development
 
