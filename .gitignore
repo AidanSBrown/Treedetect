@@ -58,8 +58,8 @@ newmodelruns/
 # old experiment scripts from the git-ignored sandbox era (moved to archive/tests/code, PI 2026-10-16)
 /tests/code/
 
-# The public repo holds the Treedetect package and its models only (Aidan, 2026-12-03). The paper workflow and the
-# regional projection stay on disk, untracked: they are archived with the paper, not with the package.
+# The public repo holds the Treedetect package and its models only. The paper workflow and the
+# regional projection stay local / untracked.
 /regional_projection/
 /workflow/
 /hb/

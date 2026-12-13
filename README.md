@@ -29,15 +29,14 @@ removes detections in mapped marsh, and links crowns across years into per-tree 
    (`ceil(50 / gsd)` px), so patches have the same real-world size in training, testing and detection.
 2. **Two models.** [`liveanddeadmodels.py`](https://github.com/aidansbrown/Treedetect/blob/v1.0.0/src/Treedetect/liveanddeadmodels.py) runs a **LiveModel** and a **DeadModel** (two
    single-class DeepForest detectors) over the tile and merges their predictions. The live/dead split was needed
-   because class imbalance limited recall on dead trees in a combined model.
-3. **Confirm live/dead.** Where a live and a dead prediction overlap, a **CropModel** classifier looks at the
+   because class imbalance limited recall on dead trees in a combined model. Where a live and a dead prediction overlap, a **CropModel** classifier looks at the
    area covering both boxes and keeps the box of the class it chooses. This resolves much of the disagreement
-   between the two detectors.
-4. **Georeference and measure.** [`coordref.py`](https://github.com/aidansbrown/Treedetect/blob/v1.0.0/src/Treedetect/coordref.py) maps pixel boxes to real-world coordinates;
+   between the two detectors and assigns one label, dropping incorrectly overlapping predictions between the two models.
+3. **Georeference and measure.** [`coordref.py`](https://github.com/aidansbrown/Treedetect/blob/v1.0.0/src/Treedetect/coordref.py) maps pixel boxes to real-world coordinates;
    [`utils.py`](https://github.com/aidansbrown/Treedetect/blob/v1.0.0/src/Treedetect/utils.py) attaches canopy height, elevation, distance to marsh, the tidal index Z\*,
    salinity and crown greenness to each tree. [`pipeline.py`](https://github.com/aidansbrown/Treedetect/blob/v1.0.0/src/Treedetect/pipeline.py) runs these steps for a whole flight
    and removes detections in mapped marsh ([`filters.py`](https://github.com/aidansbrown/Treedetect/blob/v1.0.0/src/Treedetect/filters.py)).
-5. **Track through time.** [`treetrack.py`](https://github.com/aidansbrown/Treedetect/blob/v1.0.0/src/Treedetect/treetrack.py) matches the same individual across yearly surveys,
+4. **Track through time.** [`treetrack.py`](https://github.com/aidansbrown/Treedetect/blob/v1.0.0/src/Treedetect/treetrack.py) matches the same individual across yearly surveys,
    giving per-tree life histories and the transition tables (`build_combined_transitions`,
    `build_survival_panel`) that inform ecological modelling.
 
@@ -150,4 +149,4 @@ each GitHub release is archived on Zenodo with its own DOI.
 
 ## License
 
-[MIT](https://github.com/aidansbrown/Treedetect/blob/v1.0.0/LICENSE). The trained weights on Hugging Face carry their own model card.
+[MIT](https://github.com/aidansbrown/Treedetect/blob/v1.0.0/LICENSE). The trained weights on Hugging Face use CC BY 4.0.
