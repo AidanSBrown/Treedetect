@@ -2,7 +2,7 @@
 
 | file | what it shows |
 |---|---|
-| [`track_milford_neck.py`](track_milford_neck.py) | Tracking crowns across three flights, the survival panel, and annual mortality, from the example data. Runs in seconds with no weights or rasters. |
+| [`track_milford_neck.py`](track_milford_neck.py) | Tracking crowns across three flights, the survival panel, annual mortality, and the Markov community table and transition matrix, from the example data. Runs in seconds with no weights or rasters. |
 | [`data/`](data/) | Three flights of Milford Neck, Delaware (2021–2023): georeferenced crowns labelled Alive or Dead, with elevation, canopy height and Z\*, as `treedetect georef` writes them. |
 
 ```bash

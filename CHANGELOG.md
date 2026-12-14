@@ -17,4 +17,7 @@ models.
 - **Tracking and analysis inputs:** a vectorised IoU/IoMin tracker with running-mean anchors, wide-to-long
   conversion, the combined transitions table and the survival panel (mortality, the replacement-evidence fall
   rule, first-death censoring).
+- **Markov model:** `community_table` (composition and raw mortality and fall rates per Z* band),
+  `transition_matrix` (annual Canopy/Shrub/Snag/Fallen probabilities) and optional
+  `canopy_opening_recruitment`.
 - Python 3.12 and 3.13, numpy 1.26 or 2; a pytest suite for every stage; example data in `examples/`.

@@ -15,6 +15,7 @@ written to a temporary folder, so the quick suite needs no private data and no m
 | `test_pipeline.py` | 3 | `utils.georeference_site_year` end to end: raw pixel boxes -> attributed, filtered crowns, in any projected CRS |
 | `test_tracking.py` | 4 | matching rules, recruits, wide -> long, file discovery, the `mn` 2021-2023 regression fixture, the example script |
 | `test_transitions.py` | 5 | `build_combined_transitions` (exclusions, nodata clip, Z*, veg_class, salinity) and the survival panel (mortality, the stringent fall rule, first-death censoring) |
+| `test_markov.py` | 6 | the Markov community table (by hand and on the example data), optional recruitment, the transition matrix |
 | `test_cli.py` | CLI | `treedetect -h`, `treedetect georef` and `treedetect track` end to end |
 
 ## Running

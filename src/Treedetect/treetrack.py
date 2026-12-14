@@ -414,6 +414,186 @@ def build_survival_panel(comb, output_path=None):
     return panel
 
 
+# ---------------------------------------------------------------------------------------------------------
+# Markov community model: composition and raw transition rates per elevation band
+# ---------------------------------------------------------------------------------------------------------
+
+def _band_edges(band_width, z_max):
+    edges = np.arange(0, z_max + band_width, band_width)
+    return edges, np.round((edges[:-1] + edges[1:]) / 2, 3)
+
+
+def community_table(comb, panel, sites=None, band_width=0.25, z_max=3.5, shrub_height=10.0,
+                    min_stems=20, min_exposure=100.0, perband_fall=None, fall_min_exposure=40.0,
+                    salinity=None, pooled=True):
+    """
+    Composition and raw annual transition rates for each site and elevation (Z*) band: the community table
+    behind the Markov model of forest-to-marsh transition.
+
+    States per stem: **Canopy** or **Shrub** while alive, **Snag** when standing dead, then **Fallen**
+    (absorbing). Canopy vs shrub is a fixed identity per stem, set once from its earliest valid height
+    (< ``shrub_height`` m is a shrub), so a crown that loses height as it dies keeps its class.
+
+    Per site and band:
+      - composition ``f_canopy``, ``f_shrub``, ``f_snag`` among the stems standing in the site's latest flight
+        (bands with fewer than ``min_stems`` stems are left out);
+      - mortality ``m_hazard`` = Alive->Dead events per tree-year of exposure (raw, exposure-weighted), shown
+        only where the band has at least ``min_exposure`` tree-years (else NaN, composition kept);
+      - fall ``fall_hazard`` = fall events per snag-year over Dead-start intervals of 2+ years (the stringent
+        replacement-evidence rule of ``build_survival_panel``): per band where the site is in
+        ``perband_fall`` and the band has ``fall_min_exposure`` snag-years, otherwise the site's flat rate;
+      - ``mort_prob_annual`` and ``fall_prob_annual`` = 1 - exp(-hazard).
+
+    Args:
+        comb: the long table from ``build_combined_transitions`` (site_id, tree_id, year, label,
+            canopy_height, veg_class, z_elevation).
+        panel: the interval table from ``build_survival_panel``.
+        sites: sites in output order (default: sorted site ids).
+        band_width, z_max: Z* bands of ``band_width`` from 0 to ``z_max``.
+        shrub_height: height (m) below which a stem is a shrub.
+        min_stems: minimum standing stems for a band to be reported.
+        min_exposure: minimum tree-years for a band's own mortality rate.
+        perband_fall: sites (and "ALL") whose fall rate is resolved per band; default: every site.
+        fall_min_exposure: minimum snag-years for a per-band fall rate.
+        salinity: optional ``{site: value}`` written to a ``salinity`` column (the pooled row gets the mean).
+        pooled: also report every band pooled across sites as site "ALL".
+
+    Returns:
+        DataFrame, one row per (site, band): site_id, [salinity], z_mid, z_lo, z_hi, n_stems, f_canopy,
+        f_shrub, f_snag, f_alive, m_hazard, mort_prob_annual, raw_m_exp, fall_hazard, fall_prob_annual,
+        fall_basis, raw_fall_hazard, raw_fall_exp. Add recruitment with ``canopy_opening_recruitment`` and
+        turn the table into annual probabilities with ``transition_matrix``.
+    """
+    edges, mids = _band_edges(band_width, z_max)
+    sites = list(sites) if sites is not None else sorted(comb['site_id'].dropna().unique())
+    keys = sites + (['ALL'] if pooled else [])
+    perband_fall = set(keys) if perband_fall is None else set(perband_fall)
+
+    trans = comb.copy()
+    trans['label'] = trans['label'].astype(str).str.strip().str.title()
+    trans = trans[(trans['canopy_height'] >= 0) & (trans['canopy_height'] <= 50)]
+    trans = trans[trans['veg_class'].isin(['tree', 'shrub'])]
+    first_height = trans[trans.canopy_height > 0.5].sort_values('year').groupby('tree_id').canopy_height.first()
+    trans['fixed'] = trans.tree_id.map(first_height.lt(shrub_height).map({True: 'shrub', False: 'tree'}))
+    trans = trans.dropna(subset=['fixed'])
+    trans['state'] = np.where(trans.label == 'Dead', 'Snag', np.where(trans.fixed == 'shrub', 'Shrub', 'Canopy'))
+    trans['zb'] = pd.cut(trans['z_elevation'], bins=edges, labels=mids)
+
+    pz = panel.copy()
+    pz['zb'] = pd.cut(pz['z_elevation'], bins=edges, labels=mids).astype(float)
+    pz['dt'] = pz.interval_length.clip(lower=1)
+    alive = pz[pz.start_state == 'Alive']
+    dead = pz[(pz.start_state == 'Dead') & (pz.interval_length >= 2)]
+
+    def per_band(df, event):
+        out = {}
+        for key in keys:
+            sub = df if key == 'ALL' else df[df.site_id == key]
+            for zb, r in sub.groupby('zb', observed=True).agg(e=(event, 'sum'), x=('dt', 'sum')).iterrows():
+                out[(key, float(zb))] = (r.e / r.x if r.x > 0 else np.nan, r.x)
+        return out
+
+    def flat(df, event):
+        out = {key: (df[df.site_id == key][event].sum() / df[df.site_id == key].dt.sum()
+                     if df[df.site_id == key].dt.sum() else np.nan) for key in sites}
+        out['ALL'] = df[event].sum() / df.dt.sum()
+        return out
+
+    raw_m, raw_f, flat_f = per_band(alive, 'mortality_event'), per_band(dead, 'fall_event'), flat(dead, 'fall_event')
+    mean_sal = float(np.mean(list(salinity.values()))) if salinity else np.nan
+
+    rows = []
+    for key in keys:
+        tg = trans if key == 'ALL' else trans[trans.site_id == key]
+        latest = (tg.loc[tg.groupby('site_id')['year'].transform('max') == tg['year']] if key == 'ALL'
+                  else tg[tg.year == tg.year.max()])
+        for zb in mids:
+            band = latest[latest.zb == zb]
+            if len(band) < min_stems:
+                continue
+            f = {s: float((band.state == s).mean()) for s in ['Canopy', 'Shrub', 'Snag']}
+            rm, rm_exp = raw_m.get((key, float(zb)), (np.nan, 0.0))
+            m = rm if (not pd.isna(rm) and rm_exp >= min_exposure) else np.nan
+            rf, rf_exp = raw_f.get((key, float(zb)), (np.nan, 0.0))
+            if key in perband_fall and rf_exp >= fall_min_exposure and not pd.isna(rf):
+                phi, basis = rf, 'per-band'
+            else:
+                phi, basis = flat_f[key], 'site-flat'
+            row = {'site_id': key}
+            if salinity is not None:
+                row['salinity'] = mean_sal if key == 'ALL' else salinity.get(key, np.nan)
+            row.update({'z_mid': float(zb), 'z_lo': round(float(zb) - band_width / 2, 3),
+                        'z_hi': round(float(zb) + band_width / 2, 3), 'n_stems': len(band),
+                        'f_canopy': f['Canopy'], 'f_shrub': f['Shrub'], 'f_snag': f['Snag'],
+                        'f_alive': f['Canopy'] + f['Shrub'],
+                        'm_hazard': m, 'mort_prob_annual': np.nan if pd.isna(m) else 1 - np.exp(-m), 'raw_m_exp': rm_exp,
+                        'fall_hazard': phi, 'fall_prob_annual': np.nan if pd.isna(phi) else 1 - np.exp(-phi),
+                        'fall_basis': basis, 'raw_fall_hazard': rf, 'raw_fall_exp': rf_exp})
+            rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def canopy_opening_recruitment(table, smooth=3):
+    """
+    Add shrub recruitment to a ``community_table`` (optional; the rate used by Brown et al.'s Markov model).
+
+    Recruitment into Shrub is treated as an external source paced by canopy opening across the elevation
+    gradient: ``recruit_rate`` = rho = max(0, v * dC/dZ*), where C is the canopy share (``f_canopy``, lightly
+    smoothed over ``smooth`` bands) and v, one value per site, is fitted by least squares through the origin
+    from v * C' = m * C over bands where the canopy share rises with Z* and mortality is defined. It is zero
+    where there is no canopy to open (the marsh front) and where the canopy is closed (the interior). Space
+    is read as time (a space-for-time assumption), and drones cannot see the understory, so treat it as a
+    lower bound.
+
+    Also adds ``recruit_maint`` = m * f_shrub (the shrub die-off flux, a maintenance baseline) and
+    ``sft_velocity`` (v). Returns a copy.
+    """
+    out = table.copy()
+    out['recruit_rate'] = np.nan
+    out['recruit_maint'] = out['m_hazard'] * out['f_shrub']
+    out['sft_velocity'] = np.nan
+    for _site, group in out.groupby('site_id'):
+        d = group.sort_values('z_mid')
+        z, m = d.z_mid.values, d.m_hazard.values
+        cs = pd.Series(d.f_canopy.values).rolling(smooth, center=True, min_periods=1).mean().values
+        dcdz = np.gradient(cs, z)
+        ok = (dcdz > 1e-3) & np.isfinite(m)
+        v = float(np.sum(m[ok] * cs[ok] * dcdz[ok]) / np.sum(dcdz[ok] ** 2)) if ok.sum() >= 2 else 0.0
+        out.loc[d.index, 'recruit_rate'] = np.clip(v * dcdz, 0, None)
+        out.loc[d.index, 'sft_velocity'] = v
+    return out
+
+
+def transition_matrix(table):
+    """
+    Annual transition probabilities from a ``community_table``, in tidy form (one row per edge).
+
+    States Canopy, Shrub, Snag and Fallen (absorbing). Canopy->Snag and Shrub->Snag share the band's community
+    mortality; Snag->Fallen is the fall probability. If the table has ``recruit_rate`` (from
+    ``canopy_opening_recruitment``), an External->Shrub row with ``kind="source"`` carries it: an input of new
+    shrubs, not a row-stochastic transition. Bands without a mortality rate are skipped.
+
+    Returns:
+        DataFrame: site_id, z_mid, from_state, to_state, annual_prob, kind.
+    """
+    rows = []
+    has_recruitment = 'recruit_rate' in table.columns
+    for _, r in table.iterrows():
+        if pd.isna(r['mort_prob_annual']):
+            continue
+        pm, pf = r['mort_prob_annual'], r['fall_prob_annual']
+        edges = [('Canopy', 'Snag', pm, 'markov'), ('Canopy', 'Canopy', 1 - pm, 'markov'),
+                 ('Shrub', 'Snag', pm, 'markov'), ('Shrub', 'Shrub', 1 - pm, 'markov'),
+                 ('Snag', 'Fallen', pf, 'markov'), ('Snag', 'Snag', 1 - pf, 'markov'),
+                 ('Fallen', 'Fallen', 1.0, 'markov')]
+        if has_recruitment:
+            edges.append(('External', 'Shrub', r['recruit_rate'], 'source'))
+        for frm, to, val, kind in edges:
+            rows.append({'site_id': r['site_id'], 'z_mid': r['z_mid'], 'from_state': frm, 'to_state': to,
+                         'annual_prob': float(val), 'kind': kind})
+    return pd.DataFrame(rows)
+
+
 def diagnose_tracking(df_long):
     """
     Helper to visualize tracking continuity.

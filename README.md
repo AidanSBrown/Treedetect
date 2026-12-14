@@ -38,7 +38,11 @@ removes detections in mapped marsh, and links crowns across years into per-tree 
    detections in mapped marsh ([`filters.py`](https://github.com/aidansbrown/Treedetect/blob/v1.0.0/src/Treedetect/filters.py)).
 4. **Track through time.** [`treetrack.py`](https://github.com/aidansbrown/Treedetect/blob/v1.0.0/src/Treedetect/treetrack.py) matches the same individual across yearly surveys,
    giving per-tree life histories and the transition tables (`build_combined_transitions`,
-   `build_survival_panel`) that inform ecological modelling.
+   `build_survival_panel`).
+5. **Markov model.** `community_table` gives, for each site and elevation (Z\*) band, the share of canopy trees,
+   shrubs and snags and the raw annual mortality and fall rates; `transition_matrix` turns these into annual
+   transition probabilities between Canopy, Shrub, Snag and Fallen. `canopy_opening_recruitment` optionally adds
+   shrub recruitment.
 
 ## Install
 
@@ -175,7 +179,7 @@ Each function lives in `Treedetect.<module>` (e.g. `from Treedetect.utils import
 | `fcc.plot_tree_health_comparison(...)`, `fcc.visualize_synthetic_ndvi(...)` | visual checks of the greenness index | |
 | `SAM.process_sam1_crowns_chipped(csv_path, image_path, shapefile_outpath)` | crown outlines and crown area with Segment Anything | `sam` |
 
-**Tracking and analysis** (`treetrack`)
+**Tracking and the Markov model** (`treetrack`)
 
 | function | what it does | CLI |
 |---|---|---|
@@ -185,6 +189,9 @@ Each function lives in `Treedetect.<module>` (e.g. `from Treedetect.utils import
 | `build_combined_transitions(tracked_dir, datums, salmax)` | combine tracked sites; Z\*, exclusions, shrub/tree class | |
 | `build_survival_panel(comb)` | per-interval table with mortality and fall events | |
 | `diagnose_tracking(df_long)` | plot how long trees stay tracked | |
+| `community_table(comb, panel)` | per site and Z\* band: canopy, shrub and snag shares, raw mortality and fall rates, annual probabilities | |
+| `canopy_opening_recruitment(table)` | optional: shrub recruitment paced by canopy opening along the gradient | |
+| `transition_matrix(table)` | annual Canopy / Shrub / Snag / Fallen transition probabilities, with recruitment as a source if present | |
 
 ## Development
 
