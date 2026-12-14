@@ -43,7 +43,7 @@ def process_sam1_crowns_chipped(
     # Drop rows with missing coordinate data 
     coord_cols = ['xmin', 'ymin', 'xmax', 'ymax']
     df[coord_cols] = df[coord_cols].apply(pd.to_numeric, errors='coerce')
-    df.dropna(subset=coord_cols, inplace=True)
+    df = df.dropna(subset=coord_cols)
 
     if df.empty:
         raise ValueError("DataFrame is empty after dropping NaNs.")

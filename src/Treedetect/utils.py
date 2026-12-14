@@ -397,7 +397,7 @@ def getelevation(dem_path, df=None, csv_path=None, predictionscrs="EPSG:32618"):
     bbox_df['elevation'] = elevation
 
     # Clean up spatial scratch columns
-    bbox_df.drop(columns=['xmin_proj', 'ymin_proj', 'xmax_proj', 'ymax_proj', 'geometry'], inplace=True, errors='ignore')
+    bbox_df = bbox_df.drop(columns=['xmin_proj', 'ymin_proj', 'xmax_proj', 'ymax_proj', 'geometry'], errors='ignore')
     return bbox_df
 
 def _outside(points, bounds):
@@ -420,7 +420,7 @@ def height_from_chm(chm_path, csv_path = None, df = None, save = False, crs = "E
     Returns:
         The DataFrame with a ``canopy_height`` column; NaN off the raster, on nodata and on the float32 nodata sentinel.
     """
-    df = pd.read_csv(csv_path) if csv_path else df
+    df = pd.read_csv(csv_path) if csv_path else df.copy()   # copy: leave the caller's table untouched
 
     # Calculate centroids
     df['centroid_x'] = (df['xmin'] + df['xmax']) / 2
@@ -450,7 +450,7 @@ def height_from_chm(chm_path, csv_path = None, df = None, save = False, crs = "E
         df['canopy_height'] = h
 
     # Cleanup and save
-    df.drop(columns=['centroid_x', 'centroid_y'], inplace=True)
+    df = df.drop(columns=['centroid_x', 'centroid_y'])
 
     if save:
         df.to_csv(csv_path, index=False)
@@ -472,7 +472,7 @@ def marsh_distance(marshdistpath, csv_path = None, df = None, save = False, crs 
     Returns:
         The DataFrame with a ``marsh_dist`` column; NaN for crowns off the raster or on nodata.
     """
-    df = pd.read_csv(csv_path) if csv_path else df
+    df = pd.read_csv(csv_path) if csv_path else df.copy()   # copy: leave the caller's table untouched
 
     # Calculate centroids
     df['centroid_x'] = (df['xmin'] + df['xmax']) / 2
@@ -500,7 +500,7 @@ def marsh_distance(marshdistpath, csv_path = None, df = None, save = False, crs 
         df['marsh_dist'] = d
 
     # Cleanup and save
-    df.drop(columns=['centroid_x', 'centroid_y'], inplace=True)
+    df = df.drop(columns=['centroid_x', 'centroid_y'])
 
     if save:
         df.to_csv(csv_path, index=False)
@@ -758,7 +758,7 @@ def get_salinity(srp_path, df=None, csv_path=None, predictions_crs="EPSG:32618")
         bbox_df = bbox_df.dropna(subset=['salinity'])
 
     # Cleanup temporary columns
-    bbox_df.drop(columns=['x_min_p', 'y_min_p', 'x_max_p', 'y_max_p'], inplace=True)
+    bbox_df = bbox_df.drop(columns=['x_min_p', 'y_min_p', 'x_max_p', 'y_max_p'])
 
     return bbox_df
 

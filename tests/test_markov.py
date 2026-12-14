@@ -78,7 +78,7 @@ def test_example_data_tables_are_consistent(example_tables):
     mn, pooled = t[t.site_id == "mn"].reset_index(drop=True), t[t.site_id == "ALL"].reset_index(drop=True)
     pd.testing.assert_frame_equal(mn.drop(columns="site_id"), pooled.drop(columns="site_id"))   # one site: ALL == mn
     assert np.allclose(mn[["f_canopy", "f_shrub", "f_snag"]].sum(axis=1), 1.0)
-    probs = mn[["mort_prob_annual", "fall_prob_annual"]].stack()
+    probs = mn[["mort_prob_annual", "fall_prob_annual"]].stack().dropna()   # pandas 3 keeps NaN in stack()
     assert ((probs >= 0) & (probs <= 1)).all()
     assert (mn.n_stems >= 20).all() and mn.m_hazard.notna().sum() == 4   # bands with >= 100 tree-years
     assert mn.m_hazard.dropna().round(4).tolist() == [0.0539, 0.0283, 0.0077, 0.0183]
