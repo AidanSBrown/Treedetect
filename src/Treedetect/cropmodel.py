@@ -22,7 +22,6 @@ from tqdm import tqdm
 # m.create_trainer()
 
 
-
 def create_crop_dataset(annotations_csv, images_dir, output_dir, val_split_size=0):
     """
     Creates a dataset of cropped images from ground truth annotations using

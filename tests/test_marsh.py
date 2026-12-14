@@ -7,7 +7,6 @@ from conftest import CRS, NORTH, WEST, box_df, make_raster
 from shapely.geometry import box
 
 from Treedetect.filters import marsh_flags
-from Treedetect.utils import removemarsh
 
 
 def _boxes():
@@ -31,14 +30,6 @@ def test_raster_layer_tests_corners_and_centre(tmp_path):
     # a distance-to-marsh raster: marsh where distance == 0
     dist = make_raster(tmp_path / "dist.tif", np.where(arr == 1, 0.0, 5.0).astype(np.float32), res=1.0)
     assert marsh_flags(_boxes(), (dist, "raster_eq", 0.0)).tolist() == [True, False, False]
-
-
-def test_removemarsh_agrees_with_marsh_flags(tmp_path):
-    """The legacy polygon-only helper applies the same whole-box rule."""
-    shp = tmp_path / "marsh.shp"
-    gpd.GeoDataFrame(geometry=[box(WEST, NORTH - 10, WEST + 10, NORTH)], crs=CRS).to_file(shp)
-    kept = removemarsh(str(shp), tile_path=None, df=_boxes())
-    assert kept.label.tolist() == ["Alive", "Alive"] and len(kept) == 2
 
 
 def test_raster_layer_in_another_crs(tmp_path):

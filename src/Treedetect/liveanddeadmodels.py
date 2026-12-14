@@ -52,8 +52,6 @@ def _deepforest(**kwargs):
     return m
 
 
-
-
 def _cfg(name):
     """Absolute path to a DeepForest config shipped inside the package (Treedetect/config/), from any cwd."""
     return str(_files("Treedetect").joinpath("config", name))
@@ -684,95 +682,6 @@ class MortalityPrediction:
         
         return results
 
-def checkifout(image, box):
-    """
-    Check if the box is a prediction in the border of a tile (black square)
-    """
-
-    black = np.array([0, 0, 0])
-    x1, y1, x2, y2 = map(int, box)
-    region = image[y1:y2, x1:x2]
-
-    pix = np.all(region <= black, axis=-1)
-    black_proportion = np.sum(pix) / pix.size
-
-    return black_proportion > 0.2
-
-def checksize(image, box):
-    """
-    Check if a model prediction is false (if too big).
-
-    """
-
-    x1, y1, x2, y2 = map(int, box)
-    image[y1:y2, x1:x2]
-
-    width = x2 - x1
-    height = y2 - y1
-    area = width * height
-
-    return area
-
-
-def checkuneven(image, box):
-    """
-    Check if false / bad prediction via the shape of the bounding box
-
-    """
-    x1, y1, x2, y2 = map(int, box)
-    image[y1:y2, x1:x2]
-
-    width = x2 - x1
-    height = y2 - y1
-
-    return bool(width >= height * 1.5 or height >= width * 1.5)
-
-
-def treelivevalue(image, box):
-    # Grey/White scale
-    np.array([200, 200, 200])
-    white_threshold_max = np.array([255, 255, 255])
-    np.array([150, 150, 150])
-    np.array([199, 199, 199])
-    np.array([100, 100, 100])
-    grey_threshold_max = np.array([149, 149, 149])
-
-    # Green scale
-    # light_green_threshold_min = np.array([144, 238, 144])
-    # light_green_threshold_max = np.array([173, 255, 47])
-    # medium_green_threshold_min = np.array([0, 128, 0])
-    # medium_green_threshold_max = np.array([34, 139, 34])
-    # dark_green_threshold_min = np.array([0, 100, 0])
-    # dark_green_threshold_max = np.array([0, 128, 0])
-
-    green_threshold_min = np.array([0, 150, 0])
-    green_threshold_max = np.array([70, 255, 255])
-
-    # Full Green = 1.0
-    # Full white = 0.0
-    # green scale minus (1 - grey scale?)
-
-    # Get box
-    x1, y1, x2, y2 = map(int, box)
-    region = image[y1:y2, x1:x2]
-    # region = region
-    np.mean(region, axis=(0, 1))
-
-    greenpix = np.all(region >= green_threshold_min, axis=-1) & np.all(region <= green_threshold_max, axis=-1)
-    green_proportion = np.sum(greenpix) / greenpix.size
-
-    greypix = np.all(region >= grey_threshold_max, axis=-1) & np.all(region <= white_threshold_max, axis=-1)
-    white_grey_proportion = np.sum(greypix) / greypix.size
-    print(f"White:{white_grey_proportion}")
-    print(f"Green:{green_proportion}")
-
-    # give tree value
-    treevalue = (1 - (white_grey_proportion * 1.5))
-
-    # if treevalue < 0:
-    #     treevalue = 0   treevalue range from -1 to 1, should find a way to make this between 0 and 1
-
-    return treevalue
 
     # Add to the csv file/dataframe
 

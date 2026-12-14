@@ -3,11 +3,8 @@ import contextlib
 import json
 import math
 import os
-import shutil
-from pathlib import Path
 
 import geopandas as gpd
-import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import pyproj
@@ -21,27 +18,6 @@ from shapely.geometry import box
 # from Treedetect.classes import InputTraining
 from Treedetect.fcc import add_fcc_to_csv
 from Treedetect.filters import filter_counts, filter_predictions
-
-
-def find_repo_root(marker="pyproject.toml", start=None):
-    """
-    Walk up from `start` (default: the current working directory) until a directory
-    containing `marker` is found, and return it as a Path. Lets notebooks and scripts
-    locate the repo root (and its data/ folder) without hardcoding an absolute path.
-
-    Args:
-        marker (str): filename that marks the repo root (default 'pyproject.toml').
-        start (str | Path | None): where to start searching (default: cwd).
-
-    Returns:
-        pathlib.Path: the directory containing `marker`.
-    """
-    start = Path(start).resolve() if start else Path.cwd().resolve()
-    for d in (start, *start.parents):
-        if (d / marker).exists():
-            return d
-    raise FileNotFoundError(f"repo root containing '{marker}' not found above {start}")
-
 
 # ---------------------------------------------------------------------------------------------------------
 # Box geometry
@@ -79,7 +55,6 @@ def compute_iomin(box1, box2):
     area_b = (b[2] - b[0]) * (b[3] - b[1])
     min_area = min(area_a, area_b)
     return inter / float(min_area) if min_area > 0 else 0.0
-
 
 
 # ---------------------------------------------------------------------------------------------------------
@@ -163,7 +138,6 @@ def geo_convert(csv_file=None,
     return df
 
 
-
 def split_raster_into_patches(input_raster_path, output_dir, real_world_patch_size_m=50):
     """
     Split a raster image into patches based on a specified real-world size in meters.
@@ -228,8 +202,6 @@ def split_raster_into_patches(input_raster_path, output_dir, real_world_patch_si
                 img.save(output_path)
 
     print(f"\nFinished creating patches in '{output_dir}'.")
-
-
 
 
 def alphabandconvert(image_path,
@@ -319,89 +291,6 @@ def ls_json_to_deepforest(json_path: str, output_csv_path: str) -> pd.DataFrame:
     return df
 
 
-def removemarsh(marshshp, tile_path, csv=None, df=None, plotverify=False, crs="EPSG:32618"):
-    """
-    Remove marsh predictions with your predictions csv and marsh shp file
-
-    args:
-        csv: Path to csv file of predictions
-        marshshp: Path to shp file of marsh, or other areas where predictions should be taken out
-        tile_path: Needed to get bounds to flip
-        plotverify: Plot the shp and predictions together to ensure correct orientation
-    returns:
-        dataframe of trimmer predictions
-    """
-
-    # Load tree predictions (assuming you have a CSV file with coordinates)
-    df_predictions = pd.read_csv(csv) if csv else df
-
-    bbox_cols = ['xmin', 'ymin', 'xmax', 'ymax']
-    df_predictions = df_predictions.dropna(subset=bbox_cols).copy()
-
-    df_predictions['geometry'] = df_predictions.apply(
-        lambda row: box(row['xmin'], row['ymin'], row['xmax'], row['ymax']), axis=1)
-
-    gdf_predictions = gpd.GeoDataFrame(df_predictions, geometry='geometry', crs=crs)
-
-    marsh_area = gpd.read_file(marshshp)
-    marsh_area = marsh_area.set_crs(crs) if marsh_area.crs is None else marsh_area.to_crs(crs)
-
-    predictions_in_marsh_indices = []
-
-    if plotverify:
-        _, ax = plt.subplots(1, 1, figsize=(10, 10))
-        marsh_area.plot(ax=ax, color='blue', alpha=0.3, label='Marsh')
-        gdf_predictions.plot(ax=ax, color='red', alpha=0.5, markersize=5, label='Predictions')
-        plt.legend()
-        plt.show()
-
-    for marsh_geom in marsh_area['geometry']:
-        for idx, pred in gdf_predictions.iterrows():
-            if pred['geometry'].within(marsh_geom):
-                predictions_in_marsh_indices.append(idx)
-
-    filtered_predictions = gdf_predictions.drop(predictions_in_marsh_indices)
-
-    print("Number of predictions filtered out:", len(predictions_in_marsh_indices))
-
-    # Save filtered predictions to CSV
-    filtered_predictions = filtered_predictions.drop(columns=['geometry', 'flipymin', 'flipymax'], errors='ignore')
-    return filtered_predictions
-
-
-def predictionsinzone(zoneshp, csv=None, df_predictions = None, plotverify=False):
-    """
-    Keep only predictions that are within a specified zone (shapefile)
-
-    args:
-        csv: Path to csv file of predictions
-        zoneshp: Path to shapefile of zone to filter predictions by
-    returns:
-        df: Predictions in the zone
-    """
-
-    if csv:
-        df_predictions = pd.read_csv(csv)
-
-    df_predictions['geometry'] = df_predictions.apply(
-    lambda row: box(row['xmin'], row['ymin'], row['xmax'], row['ymax']), axis=1
-)
-
-    zone_area = gpd.read_file(zoneshp)
-
-    predictions_in = []
-
-    for marsh_geom in zone_area['geometry']:
-        for idx, pred in df_predictions.iterrows():
-            if pred['geometry'].within(marsh_geom):
-                predictions_in.append(pred)
-
-    print("Number of predictions in zone:", len(predictions_in))
-    predictions_in = pd.DataFrame(predictions_in)
-    predictions_in = predictions_in.drop(columns=['geometry'], errors='ignore')
-    return predictions_in
-
-
 def csvannotoshp(csv_path=None, 
                  df=None,
                  output_path=None, 
@@ -437,8 +326,6 @@ def csvannotoshp(csv_path=None,
 # print(f"File saved to: {output_csv}")
 
 
-
-
 def patch_size_from_raster(raster_path):
     """
     Get the patch size from a raster file based on its ground sampling distance (GSD).
@@ -455,7 +342,6 @@ def patch_size_from_raster(raster_path):
         patch_size_m = 50  # Desired patch size in meters, this is hardcoded for my use case, but can be parameterized
         patch_size_px = math.ceil(patch_size_m / gsd)
         return patch_size_px
-
 
 
 def classify_shrub(csv = None, df = None, shrub_height_threshold=10):
@@ -475,7 +361,6 @@ def classify_shrub(csv = None, df = None, shrub_height_threshold=10):
         df.to_csv(csv, index=False)
     print(f"Classification complete. Threshold used: {shrub_height_threshold:.2f}m")
     return df
-
 
 
 def getelevation(dem_path, df=None, csv_path=None, predictionscrs="EPSG:32618"):
@@ -620,7 +505,6 @@ def marsh_distance(marshdistpath, csv_path = None, df = None, save = False, crs 
     if save:
         df.to_csv(csv_path, index=False)
     return df
-
 
 
 def z_elevation(site, csv_path=None, df=None, datums=None):
@@ -773,7 +657,6 @@ def georeference_site_year(raw, tile, site, year, dem=None, chm=None, dtm=None, 
     return kept, filter_counts(flagged)
 
 
-
 def get_salinity(srp_path, df=None, csv_path=None, predictions_crs="EPSG:32618"):
     """
     Get and append salinity for a tree from a salinity raster.
@@ -890,116 +773,3 @@ def split_train_val(csv_in, val_frac=0.2, seed=67, outname = "live"):
     print(f"{len(imgs) - n_val} train / {n_val} val images (seed={seed})")
 
 
-def move_images_to_testset(image_paths, train_csv, test_csv, copy_images=True, dry_run=False):
-    """
-    Reallocate annotation rows for the given image(s) from a training csv to a
-    testing csv, so they stop being trained on and start being evaluated on.
-
-    Also copies the underlying image file(s) from the training image folder
-    (dirname of train_csv) to the testing image folder (dirname of test_csv),
-    since deepforest looks for images alongside whichever csv it's given -
-    moving just the annotation rows without the image file would leave the
-    testing csv pointing at a file that doesn't exist in that folder.
-
-    args:
-        image_paths: a single filename or list of filenames, matching the
-            csvs' image_path column exactly (e.g. "Milford_2021_1.png")
-        train_csv: source training annotations csv to remove rows from
-        test_csv: destination testing annotations csv to append rows to
-        copy_images: if True, copy (not move) the image file into the test
-            folder; the original stays in the training folder but is no
-            longer referenced by train_csv, so it won't be trained on
-        dry_run: if True, only print what would happen, without writing
-            anything
-
-    Run this once per (train_csv, test_csv) pair - e.g. call it separately
-    for the live and dead csvs if the same image should move for both.
-    """
-    if isinstance(image_paths, str):
-        image_paths = [image_paths]
-    image_paths = set(image_paths)
-
-    train_df = pd.read_csv(train_csv)
-    test_df = pd.read_csv(test_csv)
-
-    found = set(train_df["image_path"].unique()) & image_paths
-    missing = image_paths - found
-    if missing:
-        print(f"Not found in {train_csv}, skipping: {sorted(missing)}")
-    if not found:
-        print("Nothing to move.")
-        return
-
-    to_move = train_df[train_df["image_path"].isin(found)]
-    remaining_train = train_df[~train_df["image_path"].isin(found)]
-    updated_test = pd.concat([test_df, to_move], ignore_index=True)
-
-    if dry_run:
-        print(f"Would move {len(to_move)} rows for {len(found)} image(s) from {train_csv} to {test_csv}:")
-        for name in sorted(found):
-            print(f"  {name}")
-        return
-
-    remaining_train.to_csv(train_csv, index=False)
-    updated_test.to_csv(test_csv, index=False)
-
-    if copy_images:
-        train_dir = os.path.dirname(train_csv)
-        test_dir = os.path.dirname(test_csv)
-        for name in found:
-            src = os.path.join(train_dir, name)
-            dst = os.path.join(test_dir, name)
-            if os.path.exists(src):
-                shutil.copy2(src, dst)
-            else:
-                print(f"Warning: image file not found, csv row moved but image not copied: {src}")
-
-    print(f"Moved {len(to_move)} rows for {len(found)} image(s) from {train_csv} to {test_csv}")
-
-
-def merge_annotations(old_csv, new_csv, output_csv=None, dry_run=False):
-    """
-    Merge new_csv into old_csv, with new_csv taking full precedence for any
-    image_path the two share: every one of old_csv's rows for a shared image
-    is dropped and replaced by new_csv's rows for it, rather than combining
-    both (which would double-count boxes for the same tree, or leave a
-    stale/incomplete older annotation pass sitting alongside a newer one for
-    the same image).
-
-    Only keeps the standard deepforest schema
-    (image_path, xmin, ymin, xmax, ymax, label) - extra columns in either
-    file (e.g. a "score" column from an export tool) are dropped.
-
-    args:
-        old_csv: existing annotations csv to merge into
-        new_csv: new annotations csv whose images take precedence
-        output_csv: where to write the merged result (defaults to
-            overwriting old_csv)
-        dry_run: if True, only print a summary, without writing anything
-
-    Returns the merged dataframe either way.
-    """
-    schema = ["image_path", "xmin", "ymin", "xmax", "ymax", "label"]
-    old_df = pd.read_csv(old_csv)[schema]
-    new_df = pd.read_csv(new_csv)[schema]
-
-    old_images = set(old_df["image_path"].unique())
-    new_images = set(new_df["image_path"].unique())
-    overlap = old_images & new_images
-
-    kept_old = old_df[~old_df["image_path"].isin(new_images)]
-    merged = pd.concat([kept_old, new_df], ignore_index=True)
-
-    output_csv = output_csv or old_csv
-
-    print(f"{old_csv}: {len(old_df)} rows / {len(old_images)} images")
-    print(f"{new_csv}: {len(new_df)} rows / {len(new_images)} images")
-    print(f"Images in both (new wins): {len(overlap)}")
-    print(f"Merged result: {len(merged)} rows / {merged['image_path'].nunique()} images -> {output_csv}")
-
-    if dry_run:
-        print("(dry run - nothing written)")
-        return merged
-
-    merged.to_csv(output_csv, index=False)
-    return merged

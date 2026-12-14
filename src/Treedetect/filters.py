@@ -88,7 +88,6 @@ def marsh_flags(df, layer, crs=CRS):
     raise ValueError(kind)
 
 
-
 def _centres(df):
     return ((df.xmin + df.xmax) / 2).to_numpy(float), ((df.ymin + df.ymax) / 2).to_numpy(float)
 
