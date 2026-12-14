@@ -1,9 +1,17 @@
 cff-version: 1.2.0
-message: "If you use Treedetect, please cite the archived release below (the DOI is minted by Zenodo for each GitHub release)."
+message: "If you use Treedetect, please cite it using the metadata below."
 title: "Treedetect: detection, live/dead classification and multi-year tracking of individual trees in drone imagery of coastal forests"
 type: software
 version: 1.0.0
 date-released: 2026-12-13
+doi: 10.5281/zenodo.25176795
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.25176795
+    description: "Concept DOI: all versions, resolves to the latest"
+  - type: doi
+    value: 10.5281/zenodo.25176796
+    description: "Version 1.0.0"
 license: MIT
 repository-code: "https://github.com/aidansbrown/Treedetect"
 url: "https://github.com/aidansbrown/Treedetect"

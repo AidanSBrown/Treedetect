@@ -1,5 +1,9 @@
 # Treedetect
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25176795.svg)](https://doi.org/10.5281/zenodo.25176795)
+[![PyPI](https://img.shields.io/pypi/v/treedetect)](https://pypi.org/project/treedetect/)
+[![Model DOI](https://img.shields.io/badge/model%20DOI-10.57967%2Fhf%2F12385-blue)](https://doi.org/10.57967/hf/12385)
+
 **Treedetect** turns drone orthomosaics of a forest into individual, georeferenced trees, each labelled
 **alive** or **dead**, and follows the same trees across yearly flights. It was built for the
 [Gedan Lab](https://gedanlab.com/)'s work on coastal tree mortality and the forest-to-marsh transition along the
@@ -206,8 +210,27 @@ The tests need no private data or weights; [`tests/README.md`](https://github.co
 
 ## Citation
 
-If you use Treedetect, please cite the archived release. [`CITATION.cff`](https://github.com/aidansbrown/Treedetect/blob/v1.0.0/CITATION.cff) holds the metadata, and
-each GitHub release is archived on Zenodo with its own DOI.
+If you use Treedetect, please cite it:
+
+> Brown, A. (2026). *Treedetect: detection, live/dead classification and multi-year tracking of individual trees in
+> drone imagery of coastal forests* (v1.0.0). Zenodo. https://doi.org/10.5281/zenodo.25176795
+
+```bibtex
+@software{brown_treedetect,
+  author    = {Brown, Aidan},
+  title     = {Treedetect: detection, live/dead classification and multi-year tracking of individual trees in
+               drone imagery of coastal forests},
+  year      = {2026},
+  publisher = {Zenodo},
+  version   = {v1.0.0},
+  doi       = {10.5281/zenodo.25176795},
+  url       = {https://doi.org/10.5281/zenodo.25176795}
+}
+```
+
+This DOI always resolves to the latest release; each release also has its own DOI on
+[Zenodo](https://doi.org/10.5281/zenodo.25176795) (v1.0.0: 10.5281/zenodo.25176796). If you use the trained models,
+please also cite them: https://doi.org/10.57967/hf/12385. [`CITATION.cff`](CITATION.cff) holds the metadata.
 
 Riley Leff contributed to early versions of the code.
 
