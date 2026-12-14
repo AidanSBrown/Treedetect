@@ -1,13 +1,12 @@
-"""Stage 3c — marsh filter: a crown is a marsh prediction when its WHOLE box lies in mapped marsh (polygon or raster);
-boxes overhanging the marsh edge stay. Tracked trees are dropped whole when >= min_frac of their detections are marsh."""
+"""Stage 3c — marsh filter (filters.marsh_flags): a crown is a marsh prediction when its WHOLE box lies in mapped marsh
+(polygon or raster); boxes overhanging the marsh edge stay."""
 
 import geopandas as gpd
 import numpy as np
-import pandas as pd
 from conftest import CRS, NORTH, WEST, box_df, make_raster
 from shapely.geometry import box
 
-from Treedetect.marsh import flag_sites, marsh_flags, marsh_trees
+from Treedetect.filters import marsh_flags
 from Treedetect.utils import removemarsh
 
 
@@ -32,21 +31,6 @@ def test_raster_layer_tests_corners_and_centre(tmp_path):
     # a distance-to-marsh raster: marsh where distance == 0
     dist = make_raster(tmp_path / "dist.tif", np.where(arr == 1, 0.0, 5.0).astype(np.float32), res=1.0)
     assert marsh_flags(_boxes(), (dist, "raster_eq", 0.0)).tolist() == [True, False, False]
-
-
-def test_flag_sites_and_marsh_trees(tmp_path):
-    shp = tmp_path / "marsh.shp"
-    gpd.GeoDataFrame(geometry=[box(WEST, NORTH - 10, WEST + 10, NORTH)], crs=CRS).to_file(shp)
-    layers = {"aa": (str(shp), "polygon", None)}
-    comb = pd.concat([_boxes().assign(site_id="aa", tree_id=["t0", "t1", "t2"], year=2020),
-                      _boxes().assign(site_id="aa", tree_id=["t0", "t1", "t2"], year=2021),  # t2 moved into the marsh below
-                      _boxes().assign(site_id="zz", tree_id=["u0", "u1", "u2"], year=2020)],  # no layer -> False
-                     ignore_index=True)
-    comb.loc[(comb.tree_id == "t2") & (comb.year == 2021), ["xmin", "xmax"]] = [WEST + 2, WEST + 7]
-    flags = flag_sites(comb, layers)
-    assert flags.tolist() == [True, False, False, True, False, True, False, False, False]
-    assert marsh_trees(comb, layers, min_frac=0.5) == {("aa", "t0"), ("aa", "t2")}
-    assert marsh_trees(comb, layers, min_frac=1.0) == {("aa", "t0")}
 
 
 def test_removemarsh_agrees_with_marsh_flags(tmp_path):

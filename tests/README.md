@@ -10,7 +10,7 @@ written to a temporary folder, so the quick suite needs no private data and no m
 | `test_detection.py` | 2 | the live/dead overlap resolution with stub models; the detector score thresholds (0.3 / 0.3); opt-in runs of the real detectors on the test crops |
 | `test_coordref.py` | 3a | pixel boxes -> the orthomosaic's CRS (`utils.geo_convert`, with the y flip), CSV -> shapefile |
 | `test_attributes.py` | 3b | elevation, canopy height, marsh distance, shrub class, Z* with the NAVD88 datums, FCC, `preprocess()` |
-| `test_marsh.py` | 3c | the whole-box marsh rule on polygon and raster layers, whole-tree removal |
+| `test_marsh.py` | 3c | the whole-box marsh rule (`filters.marsh_flags`) on polygon and raster layers, in any CRS |
 | `test_filters.py` | 3d | the per-detection filter rules (marsh, girdled plots, drawn areas, reviewed boxes) and their order |
 | `test_pipeline.py` | 3 | `utils.georeference_site_year` end to end: raw pixel boxes -> attributed, filtered crowns, in any projected CRS |
 | `test_tracking.py` | 4 | matching rules, recruits, wide -> long, file discovery, the `mn` 2021-2023 regression fixture, the example script |

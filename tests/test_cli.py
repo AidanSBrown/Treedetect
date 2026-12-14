@@ -112,7 +112,7 @@ def test_importing_the_package_changes_no_global_state():
     code = (
         "import importlib, PIL.Image as I, deepforest.dataset as d\n"
         "limit, transform = I.MAX_IMAGE_PIXELS, d.get_transform\n"
-        "for m in ['utils','filters','marsh','treetrack','liveanddeadmodels','fcc','SAM','cropmodel','sites','weights','main']:\n"
+        "for m in ['utils','filters','treetrack','liveanddeadmodels','fcc','SAM','cropmodel','sites','weights','main']:\n"
         "    importlib.import_module('Treedetect.' + m)\n"
         "assert I.MAX_IMAGE_PIXELS == limit, I.MAX_IMAGE_PIXELS\n"
         "assert d.get_transform is transform\n"
