@@ -145,3 +145,10 @@ Riley Leff contributed to early versions of the code.
 ## License
 
 [MIT](https://github.com/aidansbrown/Treedetect/blob/v1.0.0/LICENSE). The trained weights on Hugging Face use CC BY 4.0.
+
+## AI Use Statement
+
+Throughout the course of this project I have used LLM models to assist with coding and documentation. Through most of the project I only used AI to generate <50 lines of code at a time,
+for general code generation and debugging. More recently Claude Code has been used to expand the scope of work, including adding tests and helping setup the package.
+
+All AI generated code and text were reviewed and modified by me, and I take full responsibility for the final codebase.
