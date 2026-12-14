@@ -12,7 +12,6 @@ import rasterio
 from PIL import Image
 from rasterio.coords import BoundingBox
 from rasterio.windows import Window
-from rasterstats import zonal_stats
 from shapely.geometry import box
 
 # from Treedetect.classes import InputTraining
@@ -400,10 +399,27 @@ def getelevation(dem_path, df=None, csv_path=None, predictionscrs="EPSG:32618"):
     bbox_df = bbox_df.drop(columns=['xmin_proj', 'ymin_proj', 'xmax_proj', 'ymax_proj', 'geometry'], errors='ignore')
     return bbox_df
 
-def _outside(points, bounds):
-    """True for point geometries that fall outside a raster's bounds."""
-    x, y = points.geometry.x.to_numpy(), points.geometry.y.to_numpy()
-    return (x < bounds.left) | (x > bounds.right) | (y < bounds.bottom) | (y > bounds.top)
+def _sample_points(src, points):
+    """
+    Band-1 value of the pixel under each point (geometries in the raster's CRS), as floats.
+
+    NaN for points off the raster, on its declared nodata, or with missing coordinates.
+    """
+    x, y = points.geometry.x.to_numpy(float), points.geometry.y.to_numpy(float)
+    out = np.full(len(x), np.nan)
+    ok = np.isfinite(x) & np.isfinite(y)
+    if not ok.any():
+        return out
+    rows, cols = rasterio.transform.rowcol(src.transform, x[ok], y[ok])
+    rows, cols = np.asarray(rows, int), np.asarray(cols, int)
+    inside = (rows >= 0) & (cols >= 0) & (rows < src.height) & (cols < src.width)
+    idx = np.flatnonzero(ok)[inside]
+    if len(idx):
+        vals = np.array([v[0] for v in src.sample(zip(x[idx], y[idx]), indexes=1)], dtype=float)
+        if src.nodata is not None:
+            vals[(vals == src.nodata) | (np.isnan(src.nodata) & np.isnan(vals))] = np.nan
+        out[idx] = vals
+    return out
 
 
 def height_from_chm(chm_path, csv_path = None, df = None, save = False, crs = "EPSG:32618"):
@@ -440,13 +456,10 @@ def height_from_chm(chm_path, csv_path = None, df = None, save = False, crs = "E
             print(f"Reprojecting from {gdf.crs} to {chm_crs}")
             gdf = gdf.to_crs(chm_crs)
 
-        # Extract height statistics
-        zs = zonal_stats(gdf, chm_path, stats=['max'])
-        # NaN where there is no measurement: off the raster (rasterstats pads with 0 there), on declared
-        # nodata (None), or on the float32 nodata sentinel (-3.4e38) some DSMs leak without declaring it
-        h = np.array([stat['max'] if stat['max'] is not None else np.nan for stat in zs], dtype=float)
+        # Height of the pixel under each centre; NaN off the raster, on declared nodata, or on the float32
+        # nodata sentinel (-3.4e38) some DSMs leak without declaring it
+        h = _sample_points(chm, gdf)
         h[h < -1e30] = np.nan
-        h[_outside(gdf, chm.bounds)] = np.nan
         df['canopy_height'] = h
 
     # Cleanup and save
@@ -492,12 +505,9 @@ def marsh_distance(marshdistpath, csv_path = None, df = None, save = False, crs 
             print(f"Reprojecting from {gdf.crs} to {chm_crs}")
             gdf = gdf.to_crs(chm_crs)
 
-        # Extract distance statistics
-        zs = zonal_stats(gdf, marshdistpath, stats=['max'])
-        # NaN (not 0) where the crown is off the raster or on nodata: 0 would read as 'in the marsh'
-        d = np.array([stat['max'] if stat['max'] is not None else np.nan for stat in zs], dtype=float)
-        d[_outside(gdf, chm.bounds)] = np.nan
-        df['marsh_dist'] = d
+        # Distance at the pixel under each centre; NaN (not 0) off the raster or on nodata, since 0 would read
+        # as 'in the marsh'
+        df['marsh_dist'] = _sample_points(chm, gdf)
 
     # Cleanup and save
     df = df.drop(columns=['centroid_x', 'centroid_y'])

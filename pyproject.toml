@@ -1,11 +1,11 @@
 [project]
 name = "treedetect"
-version = "1.0.0"
+version = "1.0.1"
 description = "Detect, classify (alive/dead), georeference, attribute and track individual trees in drone orthomosaics of coastal forests."
 authors = [{ name = "Aidan Brown", email = "aidansbrown@gwu.edu" }]
 license = "MIT"
 license-files = ["LICENSE"]
-requires-python = ">=3.12,<3.14"
+requires-python = ">=3.12"
 readme = "README.md"
 keywords = ["drone", "UAV", "tree detection", "tree mortality", "ghost forest", "coastal forest", "DeepForest",
             "remote sensing", "ecology", "tracking"]
@@ -16,6 +16,7 @@ classifiers = [
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Topic :: Scientific/Engineering :: GIS",
     "Topic :: Scientific/Engineering :: Image Recognition",
 ]
@@ -28,7 +29,6 @@ dependencies = [
     "huggingface-hub>=1.23.0,<2",
     "geopandas>=1.1",
     "rasterio>=1.4",
-    "rasterstats>=0.20.0,<0.21",
     "shapely>=2.0",
     "pyproj>=3.6",
     "scipy>=1.13",

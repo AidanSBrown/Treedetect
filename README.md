@@ -14,33 +14,33 @@ standing-dead snags, run over each tile. Where they disagree, a crop classifier 
 then georeferences each crown, attaches elevation, canopy height, a tidal elevation index and distance to marsh,
 removes detections in mapped marsh, and links crowns across years into per-tree life histories.
 
-![Live (green) and standing-dead (red) crown detections on a drone tile at Monie Bay, MD (2025)](https://raw.githubusercontent.com/aidansbrown/Treedetect/v1.0.0/docs/Mb_predictions.jpg)
+![Live (green) and standing-dead (red) crown detections on a drone tile at Monie Bay, MD (2025)](https://raw.githubusercontent.com/aidansbrown/Treedetect/v1.0.1/docs/Mb_predictions.jpg)
 
 *Live crowns (green) and standing-dead snags (red) at Monie Bay, Maryland (2025).*
 
-![Live (green) and standing-dead (red) crown detections on a drone tile at Milford Neck, DE (2026)](https://raw.githubusercontent.com/aidansbrown/Treedetect/v1.0.0/docs/milford_neck_predictions.jpg)
+![Live (green) and standing-dead (red) crown detections on a drone tile at Milford Neck, DE (2026)](https://raw.githubusercontent.com/aidansbrown/Treedetect/v1.0.1/docs/milford_neck_predictions.jpg)
 
 *Milford Neck, Delaware (2026).*
 
-![Detections with crown-segmentation masks at Phillips Creek, VA (2019)](https://raw.githubusercontent.com/aidansbrown/Treedetect/v1.0.0/docs/segmentexample.jpg)
+![Detections with crown-segmentation masks at Phillips Creek, VA (2019)](https://raw.githubusercontent.com/aidansbrown/Treedetect/v1.0.1/docs/segmentexample.jpg)
 
 *Crown outlines from [Segment Anything](https://github.com/facebookresearch/segment-anything), Phillips Creek, Virginia (2019).*
 
 ## How it works
 
-1. **Preprocessing.** [`utils.py`](https://github.com/aidansbrown/Treedetect/blob/v1.0.0/src/Treedetect/utils.py)'s `patch_size_from_raster` / `split_raster_into_patches` read
+1. **Preprocessing.** [`utils.py`](https://github.com/aidansbrown/Treedetect/blob/v1.0.1/src/Treedetect/utils.py)'s `patch_size_from_raster` / `split_raster_into_patches` read
    each raster's ground sampling distance (GSD) and cut patches at a fixed **50 m real-world extent**
    (`ceil(50 / gsd)` px), so patches have the same real-world size in training, testing and detection.
-2. **Two models.** [`liveanddeadmodels.py`](https://github.com/aidansbrown/Treedetect/blob/v1.0.0/src/Treedetect/liveanddeadmodels.py) runs a **LiveModel** and a **DeadModel** (two
+2. **Two models.** [`liveanddeadmodels.py`](https://github.com/aidansbrown/Treedetect/blob/v1.0.1/src/Treedetect/liveanddeadmodels.py) runs a **LiveModel** and a **DeadModel** (two
    single-class DeepForest detectors) over the tile and merges their predictions. The live/dead split was needed
    because class imbalance limited recall on dead trees in a combined model. Where a live and a dead prediction overlap, a **CropModel** classifier looks at the
    area covering both boxes and keeps the box of the class it chooses. This resolves much of the disagreement
    between the two detectors and assigns one label, dropping incorrectly overlapping predictions between the two models.
-3. **Georeference and measure.** [`utils.py`](https://github.com/aidansbrown/Treedetect/blob/v1.0.0/src/Treedetect/utils.py) maps pixel boxes to real-world coordinates
+3. **Georeference and measure.** [`utils.py`](https://github.com/aidansbrown/Treedetect/blob/v1.0.1/src/Treedetect/utils.py) maps pixel boxes to real-world coordinates
    (`geo_convert`) and attaches canopy height, elevation, distance to marsh, the tidal index Z\*, salinity and
    crown greenness to each tree. `georeference_site_year` runs these steps for a whole flight and removes
-   detections in mapped marsh ([`filters.py`](https://github.com/aidansbrown/Treedetect/blob/v1.0.0/src/Treedetect/filters.py)).
-4. **Track through time.** [`treetrack.py`](https://github.com/aidansbrown/Treedetect/blob/v1.0.0/src/Treedetect/treetrack.py) matches the same individual across yearly surveys,
+   detections in mapped marsh ([`filters.py`](https://github.com/aidansbrown/Treedetect/blob/v1.0.1/src/Treedetect/filters.py)).
+4. **Track through time.** [`treetrack.py`](https://github.com/aidansbrown/Treedetect/blob/v1.0.1/src/Treedetect/treetrack.py) matches the same individual across yearly surveys,
    giving per-tree life histories and the transition tables (`build_combined_transitions`,
    `build_survival_panel`).
 5. **Markov model.** `community_table` gives, for each site and elevation (Z\*) band, the share of canopy trees,
@@ -54,7 +54,7 @@ removes detections in mapped marsh, and links crowns across years into per-tree 
 pip install treedetect
 ```
 
-Python 3.12 or 3.13. The distribution is `treedetect`; the import name is `Treedetect`.
+Python 3.12 or newer (tested on 3.12, 3.13 and 3.14). The distribution is `treedetect`; the import name is `Treedetect`.
 
 **Inputs.** An RGB(A) GeoTIFF orthomosaic in a projected CRS in metres (for example the local UTM zone); crown
 boxes take that CRS. Elevation, canopy-height and marsh layers can be in any CRS and are reprojected. Z\* needs the
@@ -118,8 +118,8 @@ treedetect georef --raw tile_predictions.csv --image_path tile.tif --site pc --y
     --dem dem.tif --chm dsm_2025.tif --msl 0.077 --mhw 0.633 --marsh marsh.shp --output pc_2025_full.csv
 ```
 
-**Track trees across years.** [`examples/track_milford_neck.py`](https://github.com/aidansbrown/Treedetect/blob/v1.0.0/examples/track_milford_neck.py) runs on the
-three example flights in [`examples/data`](https://github.com/aidansbrown/Treedetect/tree/v1.0.0/examples/data) with no weights or rasters:
+**Track trees across years.** [`examples/track_milford_neck.py`](https://github.com/aidansbrown/Treedetect/blob/v1.0.1/examples/track_milford_neck.py) runs on the
+three example flights in [`examples/data`](https://github.com/aidansbrown/Treedetect/tree/v1.0.1/examples/data) with no weights or rasters:
 
 ```python
 from Treedetect.treetrack import track_trees, convert_wide_to_long
@@ -206,14 +206,14 @@ uv sync
 uv run pytest
 ```
 
-The tests need no private data or weights; [`tests/README.md`](https://github.com/aidansbrown/Treedetect/blob/v1.0.0/tests/README.md) describes them.
+The tests need no private data or weights; [`tests/README.md`](https://github.com/aidansbrown/Treedetect/blob/v1.0.1/tests/README.md) describes them.
 
 ## Citation
 
 If you use Treedetect, please cite it:
 
 > Brown, A. (2026). *Treedetect: detection, live/dead classification and multi-year tracking of individual trees in
-> drone imagery of coastal forests* (v1.0.0). Zenodo. https://doi.org/10.5281/zenodo.25176795
+> drone imagery of coastal forests* (v1.0.1). Zenodo. https://doi.org/10.5281/zenodo.25176795
 
 ```bibtex
 @software{brown_treedetect,
@@ -222,21 +222,21 @@ If you use Treedetect, please cite it:
                drone imagery of coastal forests},
   year      = {2026},
   publisher = {Zenodo},
-  version   = {v1.0.0},
+  version   = {v1.0.1},
   doi       = {10.5281/zenodo.25176795},
   url       = {https://doi.org/10.5281/zenodo.25176795}
 }
 ```
 
 This DOI always resolves to the latest release; each release also has its own DOI on
-[Zenodo](https://doi.org/10.5281/zenodo.25176795) (v1.0.0: 10.5281/zenodo.25176796). If you use the trained models,
+[Zenodo](https://doi.org/10.5281/zenodo.25176795). If you use the trained models,
 please also cite them: https://doi.org/10.57967/hf/12385. [`CITATION.cff`](CITATION.cff) holds the metadata.
 
 Riley Leff contributed to early versions of the code.
 
 ## License
 
-[MIT](https://github.com/aidansbrown/Treedetect/blob/v1.0.0/LICENSE). The trained weights on Hugging Face use CC BY 4.0.
+[MIT](https://github.com/aidansbrown/Treedetect/blob/v1.0.1/LICENSE). The trained weights on Hugging Face use CC BY 4.0.
 
 ## AI Use Statement
 

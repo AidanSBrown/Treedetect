@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.1 (2026-12-14)
+
+- **Python 3.14 support.** `requires-python` is now `>=3.12` (tested on 3.12, 3.13 and 3.14).
+- **No more `rasterstats` (and so no `fiona`/GDAL build).** `height_from_chm` and `marsh_distance` read the pixel
+  under each crown centre with `rasterio`, as `getelevation` already did. Values are unchanged (checked on 30
+  real flights); `fiona` had no Python 3.14 package, so installing on 3.14 tried to build it from source.
+
 ## 1.0.0 (2026-12-13)
 
 First public release, the version behind the 2026 analysis in which every flight was re-detected with the 2026
