@@ -1,12 +1,11 @@
-"""Stage 3a — georeferencing: pixel boxes -> EPSG:32618 boxes against the tile's bounds."""
+"""Stage 3a — georeferencing (utils.geo_convert): pixel boxes -> boxes in the orthomosaic's CRS."""
 
 import geopandas as gpd
 import pandas as pd
 import pytest
 from conftest import NORTH, WEST, box_df
 
-from Treedetect.coordref import geo_convert, geoboxbounds, get_bounds, get_size
-from Treedetect.utils import csvannotoshp
+from Treedetect.utils import csvannotoshp, geo_convert, get_bounds, get_size
 
 
 def test_bounds_and_size(rgb_tile):
@@ -30,11 +29,6 @@ def test_geo_convert_from_csv_coerces_text(rgb_tile, tmp_path):
     df = geo_convert(csv_file=str(p), image_path=rgb_tile)
     assert df.loc[0, "xmin"] == pytest.approx(WEST + 5)
     assert pd.isna(df.loc[0, "ymax"])  # non-numeric -> NaN, later dropped by the detection/attribute steps
-
-
-def test_geoboxbounds_single_box_is_unflipped(rgb_tile):
-    """The per-box helper returns raster-space y (bottom-up); geo_convert adds the flip."""
-    assert geoboxbounds((10, 20, 30, 50), rgb_tile) == pytest.approx((WEST + 5, NORTH - 40 + 10, WEST + 15, NORTH - 40 + 25))
 
 
 def test_csv_to_shapefile_roundtrip(tmp_path):

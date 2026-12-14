@@ -112,8 +112,7 @@ def test_importing_the_package_changes_no_global_state():
     code = (
         "import importlib, PIL.Image as I, deepforest.dataset as d\n"
         "limit, transform = I.MAX_IMAGE_PIXELS, d.get_transform\n"
-        "for m in ['coordref','utils','pipeline','filters','marsh','treetrack','liveanddeadmodels','fcc','SAM',"
-        "'cropmodel','sites','weights','main','geometry']:\n"
+        "for m in ['utils','filters','marsh','treetrack','liveanddeadmodels','fcc','SAM','cropmodel','sites','weights','main']:\n"
         "    importlib.import_module('Treedetect.' + m)\n"
         "assert I.MAX_IMAGE_PIXELS == limit, I.MAX_IMAGE_PIXELS\n"
         "assert d.get_transform is transform\n"
@@ -127,7 +126,7 @@ def test_importing_the_package_changes_no_global_state():
 def test_image_size_limit_is_restored(rgb_tile):
     from PIL import Image
 
-    from Treedetect.coordref import get_size
+    from Treedetect.utils import get_size
     before = Image.MAX_IMAGE_PIXELS
     assert get_size(rgb_tile) == (100, 80)
     assert before == Image.MAX_IMAGE_PIXELS

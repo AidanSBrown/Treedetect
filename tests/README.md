@@ -5,14 +5,14 @@ written to a temporary folder, so the quick suite needs no private data and no m
 
 | file | stage | what it pins down |
 |---|---|---|
-| `test_geometry.py` | 0 | IoU / IoMin box math shared by detection and tracking |
+| `test_geometry.py` | 0 | IoU / IoMin box math (`utils.compute_iou`, `compute_iomin`) |
 | `test_preprocessing.py` | 1 | 50 m patch size from the GSD, patch splitting, alpha-band removal (RGB order) |
 | `test_detection.py` | 2 | the live/dead overlap resolution with stub models; the detector score thresholds (0.3 / 0.3); opt-in runs of the real detectors on the test crops |
-| `test_coordref.py` | 3a | pixel boxes -> EPSG:32618 (and the y flip), CSV -> shapefile |
+| `test_coordref.py` | 3a | pixel boxes -> the orthomosaic's CRS (`utils.geo_convert`, with the y flip), CSV -> shapefile |
 | `test_attributes.py` | 3b | elevation, canopy height, marsh distance, shrub class, Z* with the NAVD88 datums, FCC, `preprocess()` |
 | `test_marsh.py` | 3c | the whole-box marsh rule on polygon and raster layers, whole-tree removal |
 | `test_filters.py` | 3d | the per-detection filter rules (marsh, girdled plots, drawn areas, reviewed boxes) and their order |
-| `test_pipeline.py` | 3 | `georeference_site_year` end to end: raw pixel boxes -> attributed, filtered crowns; the parallel runner |
+| `test_pipeline.py` | 3 | `utils.georeference_site_year` end to end: raw pixel boxes -> attributed, filtered crowns, in any projected CRS |
 | `test_tracking.py` | 4 | matching rules, recruits, wide -> long, file discovery, the `mn` 2021-2023 regression fixture, the example script |
 | `test_transitions.py` | 5 | `build_combined_transitions` (exclusions, nodata clip, Z*, veg_class, salinity) and the survival panel (mortality, the stringent fall rule, first-death censoring) |
 | `test_cli.py` | CLI | `treedetect -h`, `treedetect georef` and `treedetect track` end to end |

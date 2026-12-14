@@ -17,7 +17,7 @@ import pytest
 from conftest import box_df, needs_test_data, needs_weights, test_data_dir, weights_dir
 
 from Treedetect import liveanddeadmodels as mort
-from Treedetect.geometry import compute_iou
+from Treedetect.utils import compute_iou
 
 
 class _Stub:

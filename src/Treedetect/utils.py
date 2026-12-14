@@ -1,4 +1,5 @@
 # from deepforest.utilities import boxes_to_shapefile
+import contextlib
 import json
 import math
 import os
@@ -12,13 +13,14 @@ import pandas as pd
 import pyproj
 import rasterio
 from PIL import Image
+from rasterio.coords import BoundingBox
 from rasterio.windows import Window
 from rasterstats import zonal_stats
 from shapely.geometry import box
 
 # from Treedetect.classes import InputTraining
-from Treedetect.coordref import unlimited_image_size
 from Treedetect.fcc import add_fcc_to_csv
+from Treedetect.filters import filter_counts, filter_predictions
 
 
 def find_repo_root(marker="pyproject.toml", start=None):
@@ -39,6 +41,127 @@ def find_repo_root(marker="pyproject.toml", start=None):
         if (d / marker).exists():
             return d
     raise FileNotFoundError(f"repo root containing '{marker}' not found above {start}")
+
+
+# ---------------------------------------------------------------------------------------------------------
+# Box geometry
+# ---------------------------------------------------------------------------------------------------------
+
+def _as_xyxy(box):
+    """Normalize a box to (xmin, ymin, xmax, ymax) regardless of corner order."""
+    x1, y1, x2, y2 = box
+    return min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2)
+
+
+def _inter_area(a, b):
+    """Intersection area of two already-normalized xyxy boxes."""
+    iw = max(0.0, min(a[2], b[2]) - max(a[0], b[0]))
+    ih = max(0.0, min(a[3], b[3]) - max(a[1], b[1]))
+    return iw * ih
+
+
+def compute_iou(box1, box2):
+    """Intersection over Union of two (xmin, ymin, xmax, ymax) boxes."""
+    a, b = _as_xyxy(box1), _as_xyxy(box2)
+    inter = _inter_area(a, b)
+    area_a = (a[2] - a[0]) * (a[3] - a[1])
+    area_b = (b[2] - b[0]) * (b[3] - b[1])
+    union = area_a + area_b - inter
+    return inter / float(union) if union > 0 else 0.0
+
+
+def compute_iomin(box1, box2):
+    """Intersection over the SMALLER box's area -- catches big<->small matches
+    (a small crown fully inside a large one scores ~1.0), which plain IoU misses."""
+    a, b = _as_xyxy(box1), _as_xyxy(box2)
+    inter = _inter_area(a, b)
+    area_a = (a[2] - a[0]) * (a[3] - a[1])
+    area_b = (b[2] - b[0]) * (b[3] - b[1])
+    min_area = min(area_a, area_b)
+    return inter / float(min_area) if min_area > 0 else 0.0
+
+
+
+# ---------------------------------------------------------------------------------------------------------
+# Reading orthomosaics and georeferencing pixel boxes
+# ---------------------------------------------------------------------------------------------------------
+
+@contextlib.contextmanager
+def unlimited_image_size():
+    """Lift PIL's decompression-bomb limit while opening an orthomosaic, then restore it.
+
+    Drone orthomosaics are often larger than PIL's default limit (~89 Mpx). Setting
+    ``Image.MAX_IMAGE_PIXELS = None`` globally would remove the protection for the whole program."""
+    previous = Image.MAX_IMAGE_PIXELS
+    Image.MAX_IMAGE_PIXELS = None
+    try:
+        yield
+    finally:
+        Image.MAX_IMAGE_PIXELS = previous
+
+
+def get_size(image_path):
+    """
+    Extracts the pixel size of an image for use in other functions
+
+    Args:
+        Image(Str): path to geotif image
+
+    Returns:
+        Tuple: image size in x,y format
+    """
+    with unlimited_image_size(), Image.open(image_path) as img:
+        size = img.size
+    return size
+
+
+def get_bounds(tile_path):
+    with rasterio.open(tile_path) as src:
+        bounds = src.bounds
+        return BoundingBox(bounds.left, bounds.bottom, bounds.right, bounds.top)
+
+
+def geo_convert(csv_file=None,
+                dataframe=None,
+                image_path=None):
+    """
+    Convert pixel-coordinate boxes (xmin, ymin, xmax, ymax) to the image's projected CRS (e.g. EPSG:32618).
+
+    Each pixel coordinate is scaled linearly by the raster bounds over the image size, then y is flipped
+    because image rows count down from the top while northings count up:
+        x = west + px * (east - west) / width
+        y = north - py * (north - south) / height
+    so the returned ymin is the northing of the box's TOP edge (ymin > ymax). Downstream code
+    (the tracker, the attribute extractors) normalises corner order.
+
+    Args:
+        csv_file: path to a CSV of predictions (xmin, ymin, xmax, ymax in pixels); or
+        dataframe: a DataFrame of predictions (converted in place and returned)
+        image_path: the orthomosaic the pixels refer to
+
+    Returns:
+        The DataFrame with xmin, ymin, xmax, ymax replaced by projected coordinates.
+    """
+    if image_path is None:
+        raise ValueError("geo_convert needs image_path: the orthomosaic the pixel boxes were detected on")
+    df = pd.read_csv(csv_file) if csv_file else dataframe
+
+    with rasterio.open(image_path) as src:
+        west, south, east, north = src.bounds
+    width, height = get_size(image_path)
+    x_scale = (east - west) / width
+    y_scale = (north - south) / height
+
+    coordinate_columns = ['xmin', 'ymin', 'xmax', 'ymax']
+    df[coordinate_columns] = df[coordinate_columns].apply(pd.to_numeric, errors='coerce')
+    df['xmin'] = west + df['xmin'] * x_scale
+    df['xmax'] = west + df['xmax'] * x_scale
+    # written as (north - (south + py*scale)) + south, the operation order of the original per-box code,
+    # so results stay bit-identical to the tables built with it
+    df['ymin'] = north - (south + df['ymin'] * y_scale) + south
+    df['ymax'] = north - (south + df['ymax'] * y_scale) + south
+    return df
+
 
 
 def split_raster_into_patches(input_raster_path, output_dir, real_world_patch_size_m=50):
@@ -107,8 +230,6 @@ def split_raster_into_patches(input_raster_path, output_dir, real_world_patch_si
     print(f"\nFinished creating patches in '{output_dir}'.")
 
 
-# compute_iou and get_centroid now live in geometry.py (imported above) --
-# single source of truth, re-exported here for backward compatibility.
 
 
 def alphabandconvert(image_path,
@@ -537,7 +658,7 @@ def preprocess(csv, chm_path = None, dtm_path = None, img_path = None, dem = Non
     """
     Add per-crown attributes to a CSV of georeferenced crown boxes and write the result.
 
-    Prefer ``Treedetect.pipeline.georeference_site_year``, which also georeferences and filters.
+    Prefer ``georeference_site_year``, which also georeferences and filters.
 
     Args:
         csv (str): CSV of georeferenced crown boxes.
@@ -578,6 +699,80 @@ def preprocess(csv, chm_path = None, dtm_path = None, img_path = None, dem = Non
         print(f"Preprocessing complete. Updated CSV saved to: {csv}")
 
     return df
+
+# ---------------------------------------------------------------------------------------------------------
+# One flight end to end: pixel boxes -> georeferenced, attributed, filtered crowns
+# ---------------------------------------------------------------------------------------------------------
+
+BOX_COLS = ["xmin", "ymin", "xmax", "ymax", "label", "score"]
+
+
+def _projected_crs(tile):
+    """The orthomosaic's CRS, which the georeferenced boxes inherit. It must be projected (metres): box areas,
+    distances and the 50 m patch size assume it."""
+    with rasterio.open(str(tile)) as r:
+        crs = r.crs
+    if crs is None:
+        raise ValueError(f"{tile} has no CRS; Treedetect needs a georeferenced orthomosaic in a projected CRS (metres)")
+    if not crs.is_projected:
+        raise ValueError(f"{tile} is in {crs.to_string()}, a geographic CRS (degrees); reproject it to a projected CRS "
+                         "in metres, e.g. the local UTM zone")
+    return crs.to_string()
+
+
+def georeference_site_year(raw, tile, site, year, dem=None, chm=None, dtm=None, datums=None, shrub_h=10.0,
+                           rules=(), out_csv=None, all_csv=None):
+    """Georeference and attribute one flight's raw detections, then filter them.
+
+    Args:
+        raw: CSV path or DataFrame of pixel-coordinate boxes (xmin, ymin, xmax, ymax, label, score, ...).
+        tile: the orthomosaic the boxes were detected on. Its CRS (projected, in metres) becomes the CRS of the
+            boxes; the DEM, CHM, distance-to-marsh raster and filter layers may be in other CRSs.
+        site, year: site id and flight year, written to ``site`` / ``data_year`` and used by the filters.
+        dem, chm, dtm: optional rasters for ``elevation``, ``canopy_height`` and ``marsh_dist``.
+        datums: ``{site: (MSL, MHW)}`` for Z*; None = ``Treedetect.sites.DATUMS``. Sites without datums get NaN Z*.
+        shrub_h: height (m) below which a crown is a shrub.
+        rules: filter rules (see ``Treedetect.filters``); each crown gets a ``reason`` and ``kept`` flag.
+        out_csv: if given, the kept crowns are written here (without reason/kept).
+        all_csv: if given, every crown with its reason is written here (for review in QGIS).
+
+    Returns:
+        (kept, counts): the kept crowns (columns: the box columns, then elevation, canopy_height, veg_class,
+        z_elevation, marsh_dist, site, data_year) and ``{reason: n, "kept": n}``.
+    """
+    df = pd.read_csv(raw) if isinstance(raw, (str, os.PathLike)) else raw.copy()
+    cols = [c for c in BOX_COLS if c in df.columns]
+    crs = _projected_crs(tile)
+    df = geo_convert(dataframe=df[cols].copy(), image_path=str(tile))
+    if dem:
+        df = getelevation(dem_path=str(dem), df=df, predictionscrs=crs)
+    if chm:
+        df = height_from_chm(str(chm), df=df, crs=crs)
+    if "canopy_height" in df.columns:
+        df = classify_shrub(df=df, shrub_height_threshold=shrub_h)
+    if datums is None:
+        from .sites import DATUMS as datums
+    if "elevation" in df.columns and site in datums:
+        df = z_elevation(site=site, df=df, datums=datums).drop(columns=["site_id"])
+    else:
+        if "elevation" in df.columns:
+            print(f"[georef] no tidal datums for site {site!r}: z_elevation left empty (pass datums or --msl/--mhw)")
+        df["z_elevation"] = np.nan
+    df["marsh_dist"] = marsh_distance(str(dtm), df=df, crs=crs)["marsh_dist"] if dtm else np.nan
+    df["site"] = site          # the per-year files carry `site`; the tracker adds `site_id` per tree
+    df["data_year"] = year
+    df["label"] = df["label"].astype(str).str.strip().str.title()
+    flagged = filter_predictions(df, list(rules), year=year, crs=crs)
+    kept = flagged[flagged.kept].drop(columns=["reason", "kept"]).reset_index(drop=True)
+    if out_csv:
+        os.makedirs(os.path.dirname(os.path.abspath(out_csv)), exist_ok=True)
+        kept.to_csv(out_csv, index=False)
+    if all_csv:
+        os.makedirs(os.path.dirname(os.path.abspath(all_csv)), exist_ok=True)
+        flagged.to_csv(all_csv, index=False)
+    return kept, filter_counts(flagged)
+
+
 
 def get_salinity(srp_path, df=None, csv_path=None, predictions_crs="EPSG:32618"):
     """

@@ -2,7 +2,7 @@
 
 import pytest
 
-from Treedetect.geometry import compute_iomin, compute_iou, get_centroid
+from Treedetect.utils import compute_iomin, compute_iou
 
 
 def test_iou_known_values():
@@ -21,7 +21,3 @@ def test_iou_ignores_corner_order():
 def test_iomin_small_inside_large():
     assert compute_iomin((0, 0, 10, 10), (2, 2, 4, 4)) == 1.0  # fully contained -> 1 whatever the size ratio
     assert compute_iou((0, 0, 10, 10), (2, 2, 4, 4)) == pytest.approx(0.04)  # which plain IoU would miss
-
-
-def test_centroid():
-    assert get_centroid((0, 0, 10, 20)) == (5, 10)

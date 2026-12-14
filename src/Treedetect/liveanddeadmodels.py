@@ -393,7 +393,7 @@ class DeadModel:
 
 
 def _iou_one_to_many(box, boxes):
-    """IoU of one (xmin, ymin, xmax, ymax) box against an (n, 4) array; same formula as geometry.compute_iou."""
+    """IoU of one (xmin, ymin, xmax, ymax) box against an (n, 4) array; same formula as utils.compute_iou."""
     x1 = np.maximum(box[0], boxes[:, 0])
     y1 = np.maximum(box[1], boxes[:, 1])
     x2 = np.minimum(box[2], boxes[:, 2])

@@ -7,7 +7,7 @@ import pytest
 from conftest import CRS, NORTH, WEST, box_df, make_raster
 from shapely.geometry import box
 
-from Treedetect.pipeline import georeference_site_year
+from Treedetect.utils import georeference_site_year
 
 
 @pytest.fixture

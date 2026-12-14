@@ -92,7 +92,7 @@ def cmd_predict(args):
 
 def cmd_georef(args):
     """Pixel boxes -> projected boxes with elevation, height, Z*, marsh distance, then the marsh / plot filters."""
-    from .pipeline import georeference_site_year
+    from .utils import georeference_site_year
 
     datums = {args.site: (args.msl, args.mhw)} if args.msl is not None and args.mhw is not None else None
     rules = []
