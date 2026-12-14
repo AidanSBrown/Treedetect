@@ -29,6 +29,7 @@ def test_height_from_chm_reads_point_value(chm):
     assert df.canopy_height.iloc[0] == pytest.approx(10.0)
 
 
+@pytest.mark.filterwarnings("ignore:Setting nodata to -999")   # expected: this raster declares no nodata on purpose
 def test_height_from_chm_missing_is_nan(tmp_path):
     """Off the raster, or on an undeclared float32 nodata sentinel (pc 2019/2025 DSMs): NaN, not 0 or -3.4e38."""
     arr = np.full((10, 10), 7.0, np.float32)

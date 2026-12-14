@@ -59,7 +59,7 @@ def dem(tmp_path):
 def chm(tmp_path):
     """80 x 100 px, 0.5 m float32 height raster whose value is the column index / 4 (0 .. 24.75 m)."""
     arr = np.tile((np.arange(100, dtype=np.float32) / 4)[None, :], (80, 1))
-    return make_raster(tmp_path / "chm.tif", arr)
+    return make_raster(tmp_path / "chm.tif", arr, nodata=-9999)   # a declared nodata, as real CHMs have
 
 
 def box_df(boxes, label="Alive", **extra):

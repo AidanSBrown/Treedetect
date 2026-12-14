@@ -28,7 +28,7 @@ def test_alphabandconvert_drops_alpha_and_keeps_rgb_order(tmp_path):
     rgba[..., :3] = (10, 20, 30)
     rgba[..., 3] = 255
     p = tmp_path / "rgba.png"
-    Image.fromarray(rgba, "RGBA").save(p)
+    Image.fromarray(rgba).save(p)                      # an H x W x 4 uint8 array is read as RGBA
     arr = alphabandconvert(str(p))
     assert arr.shape == (8, 8, 3)
     assert arr[0, 0].tolist() == [10, 20, 30]  # RGB, not BGR: the crop classifier must receive this order
