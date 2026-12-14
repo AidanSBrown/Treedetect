@@ -18,6 +18,7 @@ logs/*
 *.csv
 *.png
 *.json
+!/.zenodo.json
 *.txt
 
 # keep README/docs images

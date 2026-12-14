@@ -19,6 +19,7 @@ authors:
     given-names: Aidan
     email: aidansbrown@gwu.edu
     affiliation: "Department of Biological Sciences, The George Washington University"
+    orcid: "https://orcid.org/0009-0001-9210-4741"
 references:
   - type: data
     title: "coastaltreemodels: trained live, dead and crop-classifier models for Treedetect"
@@ -30,3 +31,4 @@ references:
     authors:
       - family-names: Brown
         given-names: Aidan
+        orcid: "https://orcid.org/0009-0001-9210-4741"

@@ -1,0 +1,40 @@
+{
+  "title": "Treedetect: detection, live/dead classification and multi-year tracking of individual trees in drone imagery of coastal forests",
+  "upload_type": "software",
+  "description": "Treedetect turns drone orthomosaics of a forest into individual, georeferenced trees, each labelled alive or dead, and follows the same trees across yearly flights. It combines two DeepForest detectors (live crowns and standing-dead snags) with a crop classifier, georeferences and attributes each crown, filters detections in mapped marsh, and tracks crowns between surveys.",
+  "creators": [
+    {
+      "name": "Brown, Aidan",
+      "affiliation": "Department of Biological Sciences, The George Washington University",
+      "orcid": "0009-0001-9210-4741"
+    }
+  ],
+  "contributors": [
+    {
+      "name": "Leff, Riley",
+      "type": "Other"
+    }
+  ],
+  "license": "MIT",
+  "keywords": [
+    "drone imagery",
+    "tree mortality",
+    "ghost forests",
+    "coastal forests",
+    "sea-level rise",
+    "DeepForest"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "10.57967/hf/12385",
+      "relation": "isSupplementedBy",
+      "scheme": "doi",
+      "resource_type": "other"
+    },
+    {
+      "identifier": "https://github.com/aidansbrown/Treedetect",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    }
+  ]
+}

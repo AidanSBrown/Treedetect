@@ -140,6 +140,8 @@ The tests need no private data or weights; [`tests/README.md`](https://github.co
 If you use Treedetect, please cite the archived release. [`CITATION.cff`](https://github.com/aidansbrown/Treedetect/blob/v1.0.0/CITATION.cff) holds the metadata, and
 each GitHub release is archived on Zenodo with its own DOI.
 
+Riley Leff contributed to early versions of the code.
+
 ## License
 
 [MIT](https://github.com/aidansbrown/Treedetect/blob/v1.0.0/LICENSE). The trained weights on Hugging Face use CC BY 4.0.
