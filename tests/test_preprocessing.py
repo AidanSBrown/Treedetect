@@ -20,7 +20,8 @@ def test_split_raster_writes_patches_and_skips_empty(rgb_tile, tmp_path):
     names = sorted(p.name for p in out.iterdir())
     # columns 0 and 50 x rows 0 and 50; the two all-zero patches at col 0 are skipped as empty
     assert names == ["tile_patch_0_50.png", "tile_patch_50_50.png"]
-    assert Image.open(out / "tile_patch_0_50.png").size == (50, 50)
+    with Image.open(out / "tile_patch_0_50.png") as im:
+        assert im.size == (50, 50)
 
 
 def test_alphabandconvert_drops_alpha_and_keeps_rgb_order(tmp_path):

@@ -3,7 +3,7 @@ message: "If you use Treedetect, please cite the archived release below (the DOI
 title: "Treedetect: detection, live/dead classification and multi-year tracking of individual trees in drone imagery of coastal forests"
 type: software
 version: 1.0.0
-date-released: 2026-10-16
+date-released: 2026-12-13
 license: MIT
 repository-code: "https://github.com/aidansbrown/Treedetect"
 url: "https://github.com/aidansbrown/Treedetect"

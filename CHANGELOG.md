@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0
+## 1.0.0 (2026-12-13)
 
 First public release, the version behind the 2026 analysis in which every flight was re-detected with the 2026
 models.
