@@ -124,6 +124,68 @@ trees = convert_wide_to_long(track_trees("mn", files))    # one row per tree per
 
 `treedetect -h` lists every command, including `train`, `evaluate` and `sam`.
 
+## Main functions
+
+Each function lives in `Treedetect.<module>` (e.g. `from Treedetect.utils import georeference_site_year`).
+
+**Detection** (`liveanddeadmodels`, `weights`)
+
+| function | what it does | CLI |
+|---|---|---|
+| `MortalityPrediction().predict(tile_path)` | live and dead detectors on an orthomosaic, overlaps settled by the crop classifier; one row per crown (pixel box, Alive/Dead, score) | `predict` |
+| `LiveModel(model).train(csv_annotations, validation_path)`, `DeadModel(...).train(...)` | fine-tune a detector on your own annotations | `train` |
+| `LiveModel(model).evaluate(testfile_list)`, `DeadModel(...).evaluate(...)` | box recall and precision against test annotations | `evaluate` |
+| `weights.download(kind)` | local path of a published weight file (`"live"`, `"dead"`, `"crop"`), downloaded once | |
+
+**Training data** (`utils`, `cropmodel`)
+
+| function | what it does | CLI |
+|---|---|---|
+| `split_raster_into_patches(raster, output_dir)` | cut an orthomosaic into 50 m image patches for annotation | |
+| `ls_json_to_deepforest(json_path, output_csv_path)` | Label Studio export to a DeepForest training CSV | |
+| `split_train_val(csv_in, val_frac)` | train/validation split by image | |
+| `cropmodel.create_crop_dataset(...)`, `cropmodel.evaluate_on_test_set(...)` | crop images for the alive/dead classifier, and score a trained classifier | |
+
+**Georeferencing and attributes** (`utils`)
+
+| function | what it does | CLI |
+|---|---|---|
+| `georeference_site_year(raw, tile, site, year, dem=, chm=, dtm=, rules=)` | one flight end to end: georeference, attach attributes, apply filters | `georef` |
+| `geo_convert(dataframe=, image_path=)` | pixel boxes to coordinates in the orthomosaic's CRS | |
+| `getelevation(dem_path, df=)` | ground elevation at each crown's centre | |
+| `height_from_chm(chm_path, df=)` | canopy height from a CHM or floor-to-zero DSM | |
+| `classify_shrub(df=)` | shrub or tree by canopy height | |
+| `z_elevation(site, df=)` | tidal elevation index Z\* = (elevation - MSL) / (MHW - MSL) | |
+| `marsh_distance(path, df=)` | distance to marsh from a distance-to-marsh raster | |
+| `get_salinity(path, df=)` | salinity from a salinity raster | |
+| `csvannotoshp(df=, output_path=)` | crowns to a shapefile for QGIS | |
+
+**Filtering** (`filters`)
+
+| function | what it does | CLI |
+|---|---|---|
+| `filter_predictions(df, rules, year)` | apply ordered rules (mapped marsh, experimental plots, drawn areas, boxes removed in a manual review); adds `reason` and `kept` | `georef --marsh`, `--exclusions` |
+| `marsh_flags(df, layer)` | whole box inside mapped marsh, from a polygon or raster layer | |
+
+**Canopy traits** (`fcc`, `SAM`)
+
+| function | what it does | CLI |
+|---|---|---|
+| `fcc.add_fcc_to_csv(rgb_path, df=)` | canopy greenness: share of green pixels in each crown, calibrated to the tile's live crowns | |
+| `fcc.plot_tree_health_comparison(...)`, `fcc.visualize_synthetic_ndvi(...)` | visual checks of the greenness index | |
+| `SAM.process_sam1_crowns_chipped(csv_path, image_path, shapefile_outpath)` | crown outlines and crown area with Segment Anything | `sam` |
+
+**Tracking and analysis** (`treetrack`)
+
+| function | what it does | CLI |
+|---|---|---|
+| `track_trees(site, {year: csv})` | link crowns across yearly flights into trees | `track` |
+| `convert_wide_to_long(df)` | one row per tree per flight | `track` |
+| `discover_site_files(base_dir)`, `process_site(site, files, output_dir)` | find per-year files by site; track and write one site | `track` |
+| `build_combined_transitions(tracked_dir, datums, salmax)` | combine tracked sites; Z\*, exclusions, shrub/tree class | |
+| `build_survival_panel(comb)` | per-interval table with mortality and fall events | |
+| `diagnose_tracking(df_long)` | plot how long trees stay tracked | |
+
 ## Development
 
 ```bash
