@@ -66,6 +66,7 @@ constraint-dependencies = [
     "scikit-image>=0.26.0; python_version >= '3.14'",
     "scikit-learn>=1.7.2; python_version >= '3.14'",
     "shapely>=2.1.2; python_version >= '3.14'",
+    "docformatter>=1.7.8; python_version >= '3.14'",   # 1.7.8 drops untokenize, whose sdist cannot build on 3.14
 ]
 
 [tool.uv.build-backend]
