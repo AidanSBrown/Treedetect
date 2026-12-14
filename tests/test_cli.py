@@ -58,40 +58,6 @@ def test_module_entry_point():
     assert r.returncode == 0 and "predict" in r.stdout
 
 
-def test_run_georef_and_track_from_config(tmp_path, rgb_tile, dem, monkeypatch, capsys):
-    """`treedetect run --steps georef,track` on a two-flight config with raw predictions already in place."""
-    from conftest import box_df
-    out = tmp_path / "out"
-    for year in (2024, 2025):
-        raw = out / "predictions" / "raw" / f"aa_{year}_raw.csv"
-        raw.parent.mkdir(parents=True, exist_ok=True)
-        box_df([(40, 10, 44, 14), (60, 30, 64, 34)], label=["Alive", "Dead"], score=0.9).to_csv(raw, index=False)
-    cfg = tmp_path / "sites.toml"
-    cfg.write_text(f'''
-[paths]
-geo = "{tmp_path}"
-out = "{out}"
-[sites.aa]
-datums = [0.0, 2.0]
-dem = "{dem}"
-[[flights]]
-site = "aa"
-year = 2024
-ortho = "{rgb_tile}"
-[[flights]]
-site = "aa"
-year = 2025
-ortho = "{rgb_tile}"
-''')
-    monkeypatch.setattr(sys, "argv", ["treedetect", "run", "--config", str(cfg), "--steps", "georef,track", "--workers", "1"])
-    main()
-    full = pd.read_csv(out / "predictions" / "full" / "aa" / "aa_2025_full.csv")
-    assert len(full) == 2 and full.z_elevation.round(3).tolist() == [1.5, 4.0]   # DEM rows 3 and 8, datums (0, 2)
-    tracked = pd.read_csv(out / "tracked" / "aa_tracked_trees.csv")
-    assert tracked.tree_id.nunique() == 2 and len(tracked) == 4           # both crowns matched across the two years
-    assert (out / "georef_log.csv").exists() and "tracked rows" in capsys.readouterr().out
-
-
 def test_configs_ship_inside_the_package():
     """The DeepForest configs load from the installed package, not from a repo-relative path."""
     import os
@@ -147,7 +113,7 @@ def test_importing_the_package_changes_no_global_state():
         "import importlib, PIL.Image as I, deepforest.dataset as d\n"
         "limit, transform = I.MAX_IMAGE_PIXELS, d.get_transform\n"
         "for m in ['coordref','utils','pipeline','filters','marsh','treetrack','liveanddeadmodels','fcc','SAM',"
-        "'cropmodel','runconfig','sites','weights','main','geometry']:\n"
+        "'cropmodel','sites','weights','main','geometry']:\n"
         "    importlib.import_module('Treedetect.' + m)\n"
         "assert I.MAX_IMAGE_PIXELS == limit, I.MAX_IMAGE_PIXELS\n"
         "assert d.get_transform is transform\n"
@@ -165,14 +131,3 @@ def test_image_size_limit_is_restored(rgb_tile):
     before = Image.MAX_IMAGE_PIXELS
     assert get_size(rgb_tile) == (100, 80)
     assert before == Image.MAX_IMAGE_PIXELS
-
-
-def test_run_template_and_missing_config(monkeypatch, capsys):
-    monkeypatch.setattr(sys, "argv", ["treedetect", "run", "--template"])
-    main()
-    out = capsys.readouterr().out
-    assert out.startswith("# Treedetect run configuration") and "[sites.pc]" in out
-    monkeypatch.setattr(sys, "argv", ["treedetect", "run"])
-    with pytest.raises(SystemExit) as e:
-        main()
-    assert "--template" in str(e.value)

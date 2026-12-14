@@ -122,13 +122,6 @@ files = {2021: "examples/data/mn_2021_full.csv",
 trees = convert_wide_to_long(track_trees("mn", files))    # one row per tree per flight
 ```
 
-**Many sites and years** run from one TOML config (start from
-the template that `treedetect run --template` prints):
-
-```bash
-treedetect run --config sites.toml --steps predict,georef,track
-```
-
 `treedetect -h` lists every command, including `train`, `evaluate` and `sam`.
 
 ## Development

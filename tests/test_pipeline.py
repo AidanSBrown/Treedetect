@@ -7,7 +7,7 @@ import pytest
 from conftest import CRS, NORTH, WEST, box_df, make_raster
 from shapely.geometry import box
 
-from Treedetect.pipeline import georeference_site_year, run_site_years
+from Treedetect.pipeline import georeference_site_year
 
 
 @pytest.fixture
@@ -48,15 +48,6 @@ def test_without_rasters_or_datums(inputs):
     kept, counts = georeference_site_year(inputs["raw"], inputs["tile"], "zz", 2025, datums={"aa": (0.0, 2.0)})
     assert counts == {"kept": 2} and "elevation" not in kept.columns
     assert kept.z_elevation.isna().all() and kept.marsh_dist.isna().all() and kept.site.tolist() == ["zz", "zz"]
-
-
-def test_run_site_years_serial_and_parallel(inputs):
-    jobs = [{"raw": inputs["raw"], "tile": inputs["tile"], "site": "aa", "year": y, "dem": inputs["dem"], "chm": inputs["chm"],
-                 "datums": {"aa": (0.0, 2.0)}, "rules": inputs["rules"]} for y in (2024, 2025)]
-    serial = run_site_years(jobs, workers=1)
-    parallel = run_site_years(jobs, workers=2)
-    pd.testing.assert_frame_equal(serial, parallel)
-    assert serial.year.tolist() == [2024, 2025] and serial.n_kept.tolist() == [1, 1] and serial.marsh.tolist() == [1, 1]
 
 
 def test_missing_chm_raises_file_not_found(inputs):

@@ -17,6 +17,4 @@ models.
 - **Tracking and analysis inputs:** a vectorised IoU/IoMin tracker with running-mean anchors, wide-to-long
   conversion, the combined transitions table and the survival panel (mortality, the replacement-evidence fall
   rule, first-death censoring).
-- **Runs:** `treedetect run --config sites.toml` for many sites and years; `treedetect run --template` prints a
-  starting config.
 - Python 3.12 and 3.13, numpy 1.26 or 2; a pytest suite for every stage; example data in `examples/`.
